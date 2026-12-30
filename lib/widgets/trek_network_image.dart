@@ -11,6 +11,8 @@ class TrekNetworkImage extends StatefulWidget {
   final double? height;
   final int? maxWidthDiskCache;
   final int? maxHeightDiskCache;
+  final int? memCacheWidth;
+  final int? memCacheHeight;
   final Widget Function(BuildContext context, String url)? placeholder;
   final Widget Function(BuildContext context)? errorBuilder;
 
@@ -23,6 +25,8 @@ class TrekNetworkImage extends StatefulWidget {
     this.height,
     this.maxWidthDiskCache,
     this.maxHeightDiskCache,
+    this.memCacheWidth,
+    this.memCacheHeight,
     this.placeholder,
     this.errorBuilder,
   });
@@ -91,6 +95,10 @@ class _TrekNetworkImageState extends State<TrekNetworkImage> {
       fit: widget.fit,
       maxWidthDiskCache: widget.maxWidthDiskCache,
       maxHeightDiskCache: widget.maxHeightDiskCache,
+      memCacheWidth: widget.memCacheWidth,
+      memCacheHeight: widget.memCacheHeight,
+      fadeInDuration: const Duration(milliseconds: 120),
+      fadeOutDuration: const Duration(milliseconds: 80),
       placeholder: widget.placeholder,
       errorWidget: (ctx, url, error) {
         if (hasNext) {

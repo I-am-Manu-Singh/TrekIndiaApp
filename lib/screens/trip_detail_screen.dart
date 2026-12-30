@@ -1633,6 +1633,10 @@ class _TripDetailScreenState extends State<TripDetailScreen>
                 primaryUrl: imageUrl,
                 fallbackUrls: displayImages.where((u) => u.isNotEmpty && u != imageUrl).toList(),
                 fit: BoxFit.cover,
+                memCacheWidth: 1080,
+                memCacheHeight: 720,
+                maxWidthDiskCache: 1200,
+                maxHeightDiskCache: 800,
                 placeholder: (context, url) =>
                     Container(color: Colors.grey[200]),
                 errorBuilder: (context) => _buildFallbackCover(),

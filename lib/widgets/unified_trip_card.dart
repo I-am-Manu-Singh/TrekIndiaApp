@@ -124,8 +124,10 @@ class UnifiedTripCard extends StatelessWidget {
               height: 140, // 👈 UNIFORM COMPACT HEIGHT
               width: double.infinity,
               fit: BoxFit.cover,
-              maxWidthDiskCache: 900,
-              maxHeightDiskCache: 420,
+              memCacheWidth: 500,
+              memCacheHeight: 280,
+              maxWidthDiskCache: 600,
+              maxHeightDiskCache: 340,
               placeholder: (context, url) => Container(
                 color: isDark ? Colors.grey[800] : Colors.grey[100],
               ),

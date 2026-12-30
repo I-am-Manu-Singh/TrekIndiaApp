@@ -6,14 +6,46 @@ import 'supabase_service.dart';
 class DatabaseService {
   final _client = SupabaseService().client;
   static List<TripCategory> _cachedCategories = [];
+  static List<Trip> _cachedTrips = [];
+  static DateTime? _tripsCacheTime;
+  static Future<List<Trip>>? _inFlightTrips;
+  static const Duration _tripsCacheTtl = Duration(minutes: 5);
 
-  Future<List<Trip>> fetchTrips() async {
+  static void invalidateTripsCache() {
+    _cachedTrips = [];
+    _tripsCacheTime = null;
+  }
+
+  Future<List<Trip>> fetchTrips({bool forceRefresh = false}) async {
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        _cachedTrips.isNotEmpty &&
+        _tripsCacheTime != null &&
+        now.difference(_tripsCacheTime!) < _tripsCacheTtl) {
+      return _cachedTrips;
+    }
+    if (!forceRefresh && _inFlightTrips != null) {
+      return _inFlightTrips!;
+    }
+    final future = _fetchTripsFromServer();
+    _inFlightTrips = future;
+    try {
+      return await future;
+    } finally {
+      _inFlightTrips = null;
+    }
+  }
+
+  Future<List<Trip>> _fetchTripsFromServer() async {
     try {
       final response = await _client.from('trips').select('*, trip_packages(*), pickup_options(*)');
-      return (response as List).map((e) => Trip.fromJson(e)).toList();
+      final trips = (response as List).map((e) => Trip.fromJson(e)).toList();
+      _cachedTrips = trips;
+      _tripsCacheTime = DateTime.now();
+      return trips;
     } catch (e) {
       debugPrint('SYSTEM ADVISORY: Database service connection timed out. Error: $e');
-      return [];
+      return _cachedTrips;
     }
   }
 
@@ -47,6 +79,11 @@ class DatabaseService {
   }
 
   Future<List<Trip>> fetchTripsByCategory(String category) async {
+    if (_cachedTrips.isNotEmpty &&
+        _tripsCacheTime != null &&
+        DateTime.now().difference(_tripsCacheTime!) < _tripsCacheTtl) {
+      return _cachedTrips.where((t) => t.category == category).toList();
+    }
     try {
       final response = await _client.from('trips').select('*, trip_packages(*), pickup_options(*)').eq('category', category);
       return (response as List).map((e) => Trip.fromJson(e)).toList();
@@ -57,11 +94,17 @@ class DatabaseService {
   }
 
   Future<List<Trip>> fetchVacationPackages() async {
+    const categories = {'Package', 'Beach Trip', 'Desh Videsh', 'Bike Trip', 'Car Trip', 'Vacation'};
+    if (_cachedTrips.isNotEmpty &&
+        _tripsCacheTime != null &&
+        DateTime.now().difference(_tripsCacheTime!) < _tripsCacheTtl) {
+      return _cachedTrips.where((t) => categories.contains(t.category)).toList();
+    }
     try {
       // Fetch multiple categories for the vacation section
       final response = await _client.from('trips')
           .select('*, trip_packages(*), pickup_options(*)')
-          .inFilter('category', ['Package', 'Beach Trip', 'Desh Videsh', 'Bike Trip', 'Car Trip', 'Vacation']);
+          .inFilter('category', categories.toList());
       return (response as List).map((e) => Trip.fromJson(e)).toList();
     } catch (e) {
       debugPrint('Error fetching vacation packages: $e');

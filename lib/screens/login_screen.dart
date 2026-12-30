@@ -172,7 +172,9 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _isLoading = true);
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: kIsWeb ? Uri.base.origin : 'io.supabase.trekbooking://login-callback/',
+        redirectTo: kIsWeb
+            ? '${Uri.base.origin}${Uri.base.path}'
+            : 'io.supabase.trekbooking://login-callback/',
       );
     } catch (e) {
       if (mounted) {
