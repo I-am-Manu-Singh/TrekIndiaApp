@@ -48,3 +48,17 @@ app.*.map.json
 scratch/
 *.txt
 *.sql.bak
+
+# Sensitive credentials, keys & environment files
+.env
+.env.*
+*.jks
+*.keystore
+key.properties
+local.properties
+
+# Additional binaries and services configs
+google-services.json
+GoogleService-Info.plist
+*.apk
+*.aab

@@ -832,7 +832,7 @@ class _TransportBookingScreenState extends State<TransportBookingScreen> with Si
     
     final Uri uri = Uri(
       scheme: 'mailto',
-      path: 'support@tripindia.com',
+      path: 'trekwithmussafirr@gmail.com',
       query: 'subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}',
     );
     

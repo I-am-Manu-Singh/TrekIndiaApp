@@ -1,7 +1,6 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:animate_do/animate_do.dart';
 import 'package:intl/intl.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,9 +8,9 @@ import 'package:collection/collection.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'dart:io' as io;
 import '../services/database_service.dart';
 import '../services/xlsx_service.dart';
-import '../services/whatsapp_service.dart';
 import '../widgets/user_avatar.dart';
 import '../models/trip.dart';
 import 'admin_group_analytics_screen.dart';
@@ -55,7 +54,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
       
       Map<String, dynamic> groups = {};
 
-      void addToGroup(String groupKey, dynamic trip, String date, dynamic profile, double price, String? realGroupId, {String? hikerNumber, String? hikerEmail, String? aadharNo, String? address, String? pickupLocation, int? travelers, dynamic addons, String? paymentStatus, String? paymentMethod, String? paymentProofUrl, String? bookingId, String? specialRequests, String? travelType, bool? tentSharing, bool? roomSharing}) {
+      void addToGroup(String groupKey, dynamic trip, String date, dynamic profile, double price, String? realGroupId, {String? hikerNumber, String? hikerEmail, String? aadharNo, String? aadharPhotoUrl, String? declarationUrl, String? address, String? pickupLocation, int? travelers, dynamic addons, String? paymentStatus, String? paymentMethod, String? paymentProofUrl, String? bookingId, String? specialRequests, String? travelType, bool? tentSharing, bool? roomSharing}) {
         if (trip == null) return;
         
         if (_selectedDate != null) {
@@ -84,6 +83,8 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           participant['hiker_number'] = hikerNumber;
           participant['hiker_email'] = hikerEmail;
           participant['aadhar_no'] = aadharNo;
+          participant['aadhar_photo_url'] = aadharPhotoUrl ?? profile['aadhar_url'];
+          participant['declaration_url'] = declarationUrl ?? profile['declaration_url'];
           participant['address'] = address;
           participant['pickup_location'] = pickupLocation;
           participant['travelers'] = travelers ?? 1;
@@ -154,6 +155,9 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           final tentSharing = b['tent_sharing'] ?? (primaryDetail is Map ? primaryDetail['tent_sharing'] : false);
           final roomSharing = b['room_sharing'] ?? (primaryDetail is Map ? primaryDetail['room_sharing'] : false);
 
+          final leadAadharPhoto = (primaryDetail is Map ? primaryDetail['aadhar_photo_url'] : null) ?? b['profiles']?['aadhar_url'];
+          final leadDeclaration = (primaryDetail is Map ? primaryDetail['declaration_url'] : null) ?? b['declaration_url'] ?? b['profiles']?['declaration_url'];
+
           addToGroup(
             groupKey, 
             trip, 
@@ -164,6 +168,8 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
             hikerNumber: leadPhone?.toString(),
             hikerEmail: leadEmail?.toString(),
             aadharNo: leadAadhar?.toString(),
+            aadharPhotoUrl: leadAadharPhoto?.toString(),
+            declarationUrl: leadDeclaration?.toString(),
             address: leadAddress?.toString(),
             pickupLocation: b['pickup_location']?.toString(),
             travelers: int.tryParse(b['travelers']?.toString() ?? b['hiker_pax']?.toString() ?? '1') ?? 1,
@@ -202,6 +208,8 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                 hikerNumber: ext['phone']?.toString().isNotEmpty == true ? ext['phone'].toString() : b['hiker_number']?.toString(),
                 hikerEmail: b['hiker_email']?.toString(),
                 aadharNo: ext['aadhar']?.toString(),
+                aadharPhotoUrl: ext['aadhar_photo_url']?.toString(),
+                declarationUrl: ext['declaration_url']?.toString() ?? leadDeclaration?.toString(),
                 address: b['address']?.toString(),
                 addons: null,
                 paymentStatus: b['payment_status']?.toString(),
@@ -269,13 +277,129 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
 
 
   Future<void> _exportBookingsExcel() async {
+    final now = DateTime.now();
+    final currentYear = now.year;
+    
+    // Determine current FY (April 1 to March 31)
+    final fyStartYear = now.month >= 4 ? currentYear : currentYear - 1;
+
+    DateTimeRange? selectedRange;
+
+    // Show Report Filter Dialog with Financial Year, Quarters & Custom Range
+    final filterChoice = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1E1E),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(8)),
+              child: const Icon(Icons.analytics_outlined, color: Colors.redAccent, size: 20),
+            ),
+            const SizedBox(width: 10),
+            const Text('Export Bookings Excel', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Choose period or report preset:', style: TextStyle(color: Colors.grey, fontSize: 12)),
+              const SizedBox(height: 14),
+
+              // 1. Current Financial Year
+              _buildReportOption(dialogCtx, 'Current Financial Year (FY $fyStartYear-${(fyStartYear + 1) % 100})', 'fy_current', Icons.account_balance),
+              // 2. Previous Financial Year
+              _buildReportOption(dialogCtx, 'Previous Financial Year (FY ${fyStartYear - 1}-${fyStartYear % 100})', 'fy_prev', Icons.history),
+
+              const Divider(color: Colors.white24, height: 16),
+              Text('QUARTERS (FY $fyStartYear-${(fyStartYear + 1) % 100}):', style: const TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+
+              // Quarters
+              _buildReportOption(dialogCtx, 'Q1 (Apr - Jun $fyStartYear)', 'q1', Icons.pie_chart_outline),
+              _buildReportOption(dialogCtx, 'Q2 (Jul - Sep $fyStartYear)', 'q2', Icons.pie_chart_outline),
+              _buildReportOption(dialogCtx, 'Q3 (Oct - Dec $fyStartYear)', 'q3', Icons.pie_chart_outline),
+              _buildReportOption(dialogCtx, 'Q4 (Jan - Mar ${fyStartYear + 1})', 'q4', Icons.pie_chart_outline),
+
+              const Divider(color: Colors.white24, height: 16),
+
+              // All time & Custom
+              _buildReportOption(dialogCtx, 'Custom Date Range...', 'custom', Icons.date_range),
+              _buildReportOption(dialogCtx, 'All Bookings (Lifetime)', 'all', Icons.all_inclusive),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('CANCEL', style: TextStyle(color: Colors.grey)),
+          ),
+        ],
+      ),
+    );
+
+    if (filterChoice == null) return;
+
+    if (filterChoice == 'fy_current') {
+      selectedRange = DateTimeRange(start: DateTime(fyStartYear, 4, 1), end: DateTime(fyStartYear + 1, 3, 31));
+    } else if (filterChoice == 'fy_prev') {
+      selectedRange = DateTimeRange(start: DateTime(fyStartYear - 1, 4, 1), end: DateTime(fyStartYear, 3, 31));
+    } else if (filterChoice == 'q1') {
+      selectedRange = DateTimeRange(start: DateTime(fyStartYear, 4, 1), end: DateTime(fyStartYear, 6, 30));
+    } else if (filterChoice == 'q2') {
+      selectedRange = DateTimeRange(start: DateTime(fyStartYear, 7, 1), end: DateTime(fyStartYear, 9, 30));
+    } else if (filterChoice == 'q3') {
+      selectedRange = DateTimeRange(start: DateTime(fyStartYear, 10, 1), end: DateTime(fyStartYear, 12, 31));
+    } else if (filterChoice == 'q4') {
+      selectedRange = DateTimeRange(start: DateTime(fyStartYear + 1, 1, 1), end: DateTime(fyStartYear + 1, 3, 31));
+    } else if (filterChoice == 'custom') {
+      selectedRange = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(2020),
+        lastDate: DateTime(2035),
+        initialDateRange: DateTimeRange(
+          start: DateTime.now().subtract(const Duration(days: 30)),
+          end: DateTime.now().add(const Duration(days: 90)),
+        ),
+        helpText: 'SELECT CUSTOM DATE RANGE',
+        cancelText: 'CANCEL',
+        confirmText: 'GENERATE',
+        saveText: 'EXPORT',
+        builder: (context, child) {
+          return Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: ColorScheme.dark(
+                primary: Colors.red.shade700,
+                onPrimary: Colors.white,
+                surface: const Color(0xFF1E1E1E),
+                onSurface: Colors.white,
+              ),
+              dialogBackgroundColor: const Color(0xFF1A1A1A),
+            ),
+            child: child!,
+          );
+        },
+      );
+      if (selectedRange == null) return;
+    } else if (filterChoice == 'all') {
+      selectedRange = DateTimeRange(start: DateTime(2020, 1, 1), end: DateTime(2035, 12, 31));
+    }
+
+    if (selectedRange == null) return;
+
+    if (!mounted) return;
+
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => const Center(child: Card(child: Padding(
         padding: EdgeInsets.all(24),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          CircularProgressIndicator(), SizedBox(width: 16), Text('Compiling Bookings Excel...'),
+          CircularProgressIndicator(), SizedBox(width: 16), Text('Compiling Filtered Bookings Excel...'),
         ]),
       ))),
     );
@@ -296,7 +420,32 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
       // Fetch all raw bookings with complete nested data
       final allRawBookings = await _client.from('bookings').select('*, trip_groups(*), trips(*), profiles(*)').order('created_at', ascending: false);
 
+      final startDate = DateTime(selectedRange.start.year, selectedRange.start.month, selectedRange.start.day);
+      final endDate = DateTime(selectedRange.end.year, selectedRange.end.month, selectedRange.end.day, 23, 59, 59);
+
       for (var b in allRawBookings) {
+        final tripDateStr = b['trip_date'] ?? b['booking_date'];
+        final createdAtStr = b['created_at'];
+
+        DateTime? bookingDate;
+        if (tripDateStr != null) {
+          try {
+            bookingDate = DateTime.parse(tripDateStr.toString());
+          } catch (_) {}
+        }
+        if (bookingDate == null && createdAtStr != null) {
+          try {
+            bookingDate = DateTime.parse(createdAtStr.toString());
+          } catch (_) {}
+        }
+
+        // Apply Date Range Filter
+        if (bookingDate != null) {
+          if (bookingDate.isBefore(startDate) || bookingDate.isAfter(endDate)) {
+            continue; // Skip out-of-range records
+          }
+        }
+
         final tripTitle = b['trips']?['title'] ?? b['trip_name'] ?? 'Expedition';
         final tripDate = b['trip_date'] ?? b['booking_date'] ?? 'TBD';
         final bookingId = b['id']?.toString() ?? '';
@@ -399,7 +548,8 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
       }
 
       final bytes = XlsxService.buildXlsx(rows);
-      final fileName = 'bookings_master_export_${DateTime.now().millisecondsSinceEpoch}';
+      final rangeStr = '${DateFormat('ddMMM').format(selectedRange.start)}_to_${DateFormat('ddMMM_yyyy').format(selectedRange.end)}';
+      final fileName = 'bookings_report_$rangeStr';
 
       if (mounted) Navigator.pop(context); // Dismiss loading
 
@@ -414,13 +564,16 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Export Bookings Master Sheet', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Text('Export Bookings Master Sheet', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   const SizedBox(height: 8),
-                  Text('Generated master spreadsheet containing ${rows.length - 1} traveler records.', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                  Text(
+                    'Generated master spreadsheet (${DateFormat('dd MMM yyyy').format(selectedRange!.start)} - ${DateFormat('dd MMM yyyy').format(selectedRange.end)}) containing ${rows.length - 1} traveler records.',
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
                   const SizedBox(height: 16),
                   ListTile(
                     leading: const CircleAvatar(backgroundColor: Color(0xFFE8F5E9), child: Icon(Icons.download, color: Colors.green)),
-                    title: const Text('Save to Device / Custom Folder', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    title: Text(kIsWeb ? 'Download Excel (.xlsx)' : 'Save to Device / Custom Folder', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                     subtitle: const Text('Save .xlsx spreadsheet locally', style: TextStyle(fontSize: 11, color: Colors.grey)),
                     onTap: () async {
                       Navigator.pop(sheetCtx);
@@ -437,19 +590,26 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                       }
                     },
                   ),
-                  const Divider(),
-                  ListTile(
-                    leading: const CircleAvatar(backgroundColor: Color(0xFFE3F2FD), child: Icon(Icons.share, color: Colors.blue)),
-                    title: const Text('Share Master Excel Sheet', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    subtitle: const Text('Share directly to WhatsApp, Email, Drive or Office apps', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                    onTap: () async {
-                      Navigator.pop(sheetCtx);
-                      final tempDir = await getTemporaryDirectory();
-                      final file = File('${tempDir.path}/$fileName.xlsx');
-                      await file.writeAsBytes(bytes);
-                      await Share.shareXFiles([XFile(file.path)], text: 'trekwithmussafirr Master Bookings Export (${rows.length - 1} records)');
-                    },
-                  ),
+                  if (!kIsWeb) ...[
+                    const Divider(),
+                    ListTile(
+                      leading: const CircleAvatar(backgroundColor: Color(0xFFE3F2FD), child: Icon(Icons.share, color: Colors.blue)),
+                      title: const Text('Share Master Excel Sheet', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      subtitle: const Text('Share directly to WhatsApp, Email, Drive or Office apps', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      onTap: () async {
+                        Navigator.pop(sheetCtx);
+                        final tempDir = await getTemporaryDirectory();
+                        final file = io.File('${tempDir.path}/$fileName.xlsx');
+                        await file.writeAsBytes(bytes);
+                        await SharePlus.instance.share(
+                          ShareParams(
+                            files: [XFile(file.path)],
+                            text: 'trekwithmussafirr Master Bookings Export (${rows.length - 1} records)',
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -457,11 +617,22 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
         );
       }
     } catch (e) {
+      if (mounted && Navigator.canPop(context)) Navigator.pop(context);
       if (mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bookings export failed: $e'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export failed: $e'), backgroundColor: Colors.red));
       }
     }
+  }
+
+  Widget _buildReportOption(BuildContext ctx, String label, String value, IconData icon) {
+    return ListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+      leading: Icon(icon, color: Colors.redAccent, size: 20),
+      title: Text(label, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
+      trailing: const Icon(Icons.arrow_forward_ios, color: Colors.grey, size: 12),
+      onTap: () => Navigator.pop(ctx, value),
+    );
   }
 
   @override
@@ -1003,6 +1174,11 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
     return 'TRAVELERS';
   }
   void _showDocumentViewer(dynamic profile) {
+    final aadharUrl = profile?['aadhar_photo_url'] ?? profile?['aadhar_url'];
+    final declarationUrl = profile?['declaration_url'];
+    final medCertUrl = profile?['medical_certificate_url'];
+    final passportUrl = profile?['passport_url'];
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1021,13 +1197,16 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
             const SizedBox(height: 24),
             Text('VERIFICATION DOCUMENTS', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black87)),
             const SizedBox(height: 32),
-            _docRow('AADHAR CARD', profile?['aadhar_url']),
-            _docRow('MEDICAL CERTIFICATE', profile?['medical_certificate_url']),
-            _docRow('DECLARATION FORM', profile?['declaration_url']),
+            _docRow('AADHAR CARD PHOTO / ID', aadharUrl),
+            _docRow('TREK RISK DECLARATION PDF', declarationUrl),
+            if (medCertUrl != null && medCertUrl.toString().isNotEmpty)
+              _docRow('MEDICAL CERTIFICATE', medCertUrl),
+            if (passportUrl != null && passportUrl.toString().isNotEmpty)
+              _docRow('PASSPORT / SECONDARY ID', passportUrl),
             const SizedBox(height: 40),
             Center(
               child: Text(
-                'Access granted to ${profile?['full_name']?.toString().toUpperCase()}\'s safety records.',
+                'Access granted to ${profile?['full_name']?.toString().toUpperCase()}\'s verified safety & identification records.',
                 style: const TextStyle(fontSize: 9, color: Colors.grey, fontStyle: FontStyle.italic),
               ),
             ),
@@ -1077,23 +1256,43 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
   Color _getPaymentStatusColor(String? status) {
     switch (status?.toLowerCase()) {
       case 'paid':
-      case 'confirmed': return Colors.green;
+      case 'confirmed':
+      case 'advance paid': return Colors.green;
       case 'verifying': return Colors.orange;
       case 'pending': return Colors.red;
+      case 'rejected': return Colors.red.shade900;
       default: return Colors.grey;
     }
   }
 
   void _showPaymentVerificationDialog(dynamic p) {
+    final method = p['payment_method']?.toString() ?? 'Cash';
+    final totalPrice = double.tryParse(p['total_price']?.toString() ?? '0') ?? 0;
+    final isAdvance = method == 'Cash+Advance';
+    final advanceAmount = isAdvance ? ((totalPrice * 0.30) < 1000 ? (totalPrice < 1000 ? totalPrice : 1000.0) : (totalPrice * 0.30).roundToDouble()) : totalPrice;
+
     showDialog(
       context: context,
       builder: (c) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('VERIFY PAYMENT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+        title: Text(
+          method == 'Cash' ? 'CONFIRM CASH BOOKING' : 'VERIFY PAYMENT PROOF',
+          style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.5, fontSize: 16),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Hiker: ${p['full_name']}'),
+            Text('Participant: ${p['full_name']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 8),
+            Text('Payment Method: $method', style: const TextStyle(fontSize: 11, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(
+              isAdvance
+                  ? 'Advance Due: ₹${advanceAmount.toInt()} (Balance ₹${(totalPrice - advanceAmount).toInt()} on arrival)'
+                  : 'Total Package: ₹${totalPrice.toInt()}',
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Colors.green),
+            ),
             const SizedBox(height: 16),
             if (p['payment_proof_url'] != null && p['payment_proof_url'] != 'null')
               ClipRRect(
@@ -1101,16 +1300,19 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                 child: Image.network(
                   p['payment_proof_url'], 
                   height: 250,
+                  width: double.infinity,
                   fit: BoxFit.cover,
                   errorBuilder: (ctx, e, s) => const Center(child: Text('Proof image failed to load', style: TextStyle(color: Colors.red, fontSize: 10))),
                 ),
               )
+            else if (method != 'Cash')
+              const Text('No screenshot attached.', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold))
             else
-              const Text('No screenshot attached.', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            Text('Amount to verify: ₹${p['total_price']?.toInt() ?? 'N/A'}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Colors.green)),
-            const SizedBox(height: 8),
-            Text('Method: ${p['payment_method']?.toString().toUpperCase() ?? 'UNKNOWN'}', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: Colors.amber.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                child: const Text('User selected Full Cash at Base Camp. Approve to confirm slot.', style: TextStyle(fontSize: 11, color: Colors.brown)),
+              ),
           ],
         ),
         actions: [
@@ -1118,7 +1320,8 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
           TextButton(
             onPressed: () async {
               await _client.from('bookings').update({
-                'payment_status': 'Pending',
+                'payment_status': 'Rejected',
+                'status': 'Pending',
                 'payment_proof_url': null,
               }).eq('id', p['booking_id'] ?? p['id']);
               
@@ -1126,49 +1329,56 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
               await db.createNotification(
                 userId: p['user_id'],
                 title: 'Payment Proof Rejected',
-                body: 'Your payment screenshot for ${p['trip_name'] ?? 'Trip'} was rejected. Please upload a clear receipt.',
+                body: 'Your payment proof for ${p['trip_name'] ?? 'Trip'} could not be verified. Please upload a clear receipt.',
                 category: 'billing',
               );
 
-              Navigator.pop(c);
-              _fetchGroups();
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment Rejected. User notified.'), backgroundColor: Colors.red));
+              if (mounted) {
+                Navigator.pop(c);
+                _fetchGroups();
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment Rejected. User notified.'), backgroundColor: Colors.red));
+              }
             },
             child: const Text('REJECT', style: TextStyle(color: Colors.red)),
           ),
           ElevatedButton(
             onPressed: () async {
+              final newStatus = isAdvance ? 'Advance Paid' : (method == 'Cash' ? 'Cash Approved' : 'Paid');
               await _client.from('bookings').update({
-                'payment_status': 'Paid',
-                'paid_amount': p['total_price'],
+                'payment_status': newStatus,
+                'status': 'Confirmed',
+                'paid_amount': isAdvance ? advanceAmount : (method == 'Cash' ? 0 : totalPrice),
               }).eq('id', p['booking_id'] ?? p['id']);
               
               final db = DatabaseService();
               await db.createNotification(
                 userId: p['user_id'],
-                title: 'Payment Verified!',
-                body: 'Great news! Your payment for ${p['trip_name'] ?? 'Trip'} has been verified. Get ready for adventure!',
+                title: 'Booking Confirmed!',
+                body: 'Great news! Your booking for ${p['trip_name'] ?? 'Trip'} has been confirmed by Trek With Mussafirr!',
                 category: 'billing',
               );
 
-              // Log to payment_logs for wallet balance synchronization
-              // Unified mapping for user_id or author_id
+              // Log to payment_logs for ledger tracking
               final authorId = p['user_id'] ?? p['author_id'];
-              await _client.from('payment_logs').insert({
-                'user_id': authorId,
-                'amount': p['total_price'],
-                'payment_type': 'CREDIT',
-                'description': 'Verified Payment for ${p['trip_name'] ?? 'Trip'}',
-                'is_incoming': true,
-                'booking_id': p['booking_id'] ?? p['id'],
-              });
+              if (authorId != null && method != 'Cash') {
+                await _client.from('payment_logs').insert({
+                  'user_id': authorId,
+                  'amount': isAdvance ? advanceAmount : totalPrice,
+                  'payment_type': 'CREDIT',
+                  'description': 'Verified Payment for ${p['trip_name'] ?? 'Trip'} ($method)',
+                  'is_incoming': true,
+                  'booking_id': p['booking_id'] ?? p['id'],
+                });
+              }
 
-              Navigator.pop(c);
-              _fetchGroups();
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment Verified!'), backgroundColor: Colors.green));
+              if (mounted) {
+                Navigator.pop(c);
+                _fetchGroups();
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Booking & Payment Approved!'), backgroundColor: Colors.green));
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            child: const Text('CONFIRM PAYMENT'),
+            child: Text(method == 'Cash' ? 'APPROVE CASH BOOKING' : 'APPROVE PAYMENT'),
           ),
         ],
       ),

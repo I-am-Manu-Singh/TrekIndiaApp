@@ -243,7 +243,7 @@ class _AdminEmployeeManagementScreenState extends State<AdminEmployeeManagementS
                 ),
                 const SizedBox(height: 16),
                 Text(p['full_name'] ?? 'Personnel', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black87)),
-                Text(p['email'] ?? 'support@tripindia.com', style: const TextStyle(color: Colors.grey)),
+                Text(p['email'] ?? 'trekwithmussafirr@gmail.com', style: const TextStyle(color: Colors.grey)),
                 const SizedBox(height: 32),
                 const Align(alignment: Alignment.centerLeft, child: Text('ROLE MANAGEMENT', style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 1.2))),
                 const SizedBox(height: 12),

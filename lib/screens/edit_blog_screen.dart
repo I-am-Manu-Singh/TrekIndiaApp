@@ -66,7 +66,7 @@ class _EditBlogScreenState extends State<EditBlogScreen> {
         'content': _contentCtrl.text.trim(),
         'gallery': _imageUrls.where((u) => u.isNotEmpty).toList(),
         'tags': _tags,
-        'category': _tags.isNotEmpty ? _tags.first : 'Tripking',
+        'category': _tags.isNotEmpty ? _tags.first : 'trekking',
       }).eq('id', widget.blog['id']);
       if (mounted) {
         Navigator.pop(context, true);

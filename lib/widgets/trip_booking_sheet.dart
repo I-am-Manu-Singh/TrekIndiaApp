@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import '../models/trip.dart';
 import '../services/database_service.dart';
+import '../services/preferences_service.dart';
 import '../widgets/user_avatar.dart';
 import 'package:animate_do/animate_do.dart';
 import '../services/whatsapp_service.dart';
@@ -56,14 +58,26 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
   List<Gear> _availableGears = [];
   Map<String, int> _selectedAddons = {};
   PickupOption? _selectedPickup;
-  String _paymentMethod = 'UPI';
+  String _paymentMethod = 'Cash+Advance'; // 'Cash+Advance', 'Prepaid', 'Cash'
   String? _paymentProofPath;
   bool _isUploadingProof = false;
   bool _declarationSigned = false;
+  String? _declarationUrl;
   bool _isGearsLoading = true;
   bool _isProfileLoaded = false;
   int _pax = 1;
   Trip? _freshTrip;
+
+  // Dynamic Payment & Gateway details fetched from DB
+  String _paymentUpiId = '9756399115@paytm';
+  String _paymentQrUrl = '';
+  Map<String, String> _bankDetails = {
+    'account_holder': 'Trek With Mussafirr',
+    'account_number': '50200084729103',
+    'ifsc': 'HDFC0000225',
+    'bank_name': 'HDFC Bank',
+    'branch': 'Rajendra Nagar, Dehradun',
+  };
 
   // Reward points
   int _userRewardPoints = 0;
@@ -85,10 +99,88 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
   String _travelType = 'Solo / Standard'; // Solo / Standard, Couple (Room & Tent Sharing)
   bool _tentSharingRequired = false;
   bool _roomSharingRequired = false;
+  String? _aadharPhotoUrl;
+  bool _isUploadingAadhar = false;
 
   List<Map<String, dynamic>> _additionalTravelers = [];
 
   Trip get _trip => _freshTrip ?? widget.trip;
+
+  Future<void> _uploadAadharPhoto({int? travelerIndex}) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'webp'],
+        withData: true,
+      );
+
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.first;
+      final bytes = file.bytes;
+      if (bytes == null) throw 'Could not read file data.';
+
+      setState(() {
+        if (travelerIndex == null) {
+          _isUploadingAadhar = true;
+        } else {
+          _additionalTravelers[travelerIndex]['is_uploading_aadhar'] = true;
+        }
+      });
+
+      final user = Supabase.instance.client.auth.currentUser;
+      final ext = file.extension ?? 'jpg';
+      final fileName = 'aadhar_${user?.id ?? "guest"}_${travelerIndex != null ? "member_$travelerIndex" : "lead"}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+
+      await Supabase.instance.client.storage
+          .from('documents')
+          .uploadBinary(
+            fileName,
+            bytes,
+            fileOptions: FileOptions(contentType: 'image/$ext', upsert: true),
+          );
+
+      final publicUrl = Supabase.instance.client.storage
+          .from('documents')
+          .getPublicUrl(fileName);
+
+      if (mounted) {
+        setState(() {
+          if (travelerIndex == null) {
+            _aadharPhotoUrl = publicUrl;
+            _isUploadingAadhar = false;
+          } else {
+            _additionalTravelers[travelerIndex]['aadhar_photo_url'] = publicUrl;
+            _additionalTravelers[travelerIndex]['is_uploading_aadhar'] = false;
+          }
+        });
+
+        // Also update profile if lead user
+        if (travelerIndex == null && user != null) {
+          await Supabase.instance.client.from('profiles').update({
+            'aadhar_url': publicUrl,
+          }).eq('id', user.id);
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('✅ Aadhar Card uploaded successfully!'), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          if (travelerIndex == null) {
+            _isUploadingAadhar = false;
+          } else {
+            _additionalTravelers[travelerIndex]['is_uploading_aadhar'] = false;
+          }
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Upload failed: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
 
   List<PickupOption> get _pickupOptions {
     final list = <PickupOption>[];
@@ -178,6 +270,21 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
       });
     }
 
+    // Load Dynamic Payment & Gateway Settings
+    try {
+      final prefs = PreferencesService();
+      final upi = await prefs.getPaymentUpiId();
+      final qr = await prefs.getPaymentQrUrl();
+      final bank = await prefs.getBankTransferDetails();
+      if (mounted) {
+        setState(() {
+          _paymentUpiId = upi;
+          _paymentQrUrl = qr;
+          _bankDetails = bank;
+        });
+      }
+    } catch (_) {}
+
     // Load Profile + reward points
     final user = Supabase.instance.client.auth.currentUser;
     if (user != null) {
@@ -197,7 +304,7 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
             _nameCtrl.text = profile['full_name'] ?? '';
           if (_phoneCtrl.text.isEmpty)
             _phoneCtrl.text = profile['phone_number'] ?? '';
-          _declarationSigned = profile['declaration_signed'] == true;
+          _aadharPhotoUrl = profile['aadhar_url'];
           _isProfileLoaded = true;
         });
       }
@@ -335,30 +442,32 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
       padding: EdgeInsets.only(bottom: bottomInset),
       duration: const Duration(milliseconds: 150),
       curve: Curves.easeOut,
-      child: Container(
-        height: MediaQuery.of(context).size.height * 0.90,
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-        ),
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildStepperHeader(),
-            Expanded(
-              child: IndexedStack(
-                index: _currentStep,
-                children: [
-                  _buildStepHikerInfo(),
-                  _buildStepLogistics(),
-                  _buildStepGears(),
-                  _buildStepSummary(grandTotal, tripFee, pickupFee),
-                  _buildStepPayment(grandTotal),
-                ],
+      child: SafeArea(
+        child: Container(
+          height: MediaQuery.of(context).size.height,
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              _buildHeader(),
+              _buildStepperHeader(),
+              Expanded(
+                child: IndexedStack(
+                  index: _currentStep,
+                  children: [
+                    _buildStepHikerInfo(),
+                    _buildStepLogistics(),
+                    _buildStepGears(),
+                    _buildStepSummary(grandTotal, tripFee, pickupFee),
+                    _buildStepPayment(grandTotal),
+                  ],
+                ),
               ),
-            ),
-            _buildFooter(grandTotal),
-          ],
+              _buildFooter(grandTotal),
+            ],
+          ),
         ),
       ),
     );
@@ -366,18 +475,11 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
 
   Widget _buildHeader() {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Container(
-            height: 4,
-            width: 40,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade300,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(width: 40),
           const Text(
             'Secure Your Spot',
             style: TextStyle(
@@ -385,6 +487,10 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
               fontSize: 18,
               letterSpacing: 0.5,
             ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close_rounded, size: 22),
+            onPressed: () => Navigator.pop(context),
           ),
         ],
       ),
@@ -564,6 +670,77 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
             ),
           ),
           const SizedBox(height: 12),
+          // ── MANDATORY AADHAR PHOTO UPLOAD (LEAD TRAVELER) ───────────
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: _aadharPhotoUrl != null ? Colors.green.withOpacity(0.04) : Colors.red.withOpacity(0.04),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: _aadharPhotoUrl != null ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: _aadharPhotoUrl != null ? Colors.green.withOpacity(0.12) : Colors.red.withOpacity(0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    _aadharPhotoUrl != null ? Icons.verified : Icons.document_scanner_outlined,
+                    size: 20,
+                    color: _aadharPhotoUrl != null ? Colors.green : Colors.red,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text('Aadhar Card Photo *', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: _aadharPhotoUrl != null ? Colors.green : Colors.red,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              _aadharPhotoUrl != null ? 'ATTACHED ✓' : 'MANDATORY',
+                              style: const TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.w900),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _aadharPhotoUrl != null ? 'Govt ID successfully uploaded' : 'Original photo / PDF required for permit',
+                        style: const TextStyle(fontSize: 10, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                ),
+                _isUploadingAadhar
+                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                    : TextButton.icon(
+                        style: TextButton.styleFrom(
+                          backgroundColor: _aadharPhotoUrl != null ? Colors.grey.shade100 : const Color(0xFFD32F2F),
+                          foregroundColor: _aadharPhotoUrl != null ? Colors.black87 : Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        ),
+                        onPressed: () => _uploadAadharPhoto(),
+                        icon: Icon(_aadharPhotoUrl != null ? Icons.refresh : Icons.upload_file, size: 14),
+                        label: Text(_aadharPhotoUrl != null ? 'CHANGE' : 'UPLOAD', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                      ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: _addressCtrl,
             maxLines: 2,
@@ -589,8 +766,8 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
               children: [
                 Row(
                   children: const [
-                    Icon(Icons.favorite_rounded, color: Colors.pinkAccent, size: 20),
-                    SizedBox(width: 8),
+                    // Icon(Icons.favorite_rounded, color: Colors.pinkAccent, size: 20),
+                    // SizedBox(width: 8),
                     Text(
                       'ACCOMMODATION & SHARING PREFERENCES',
                       style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: Colors.purple, letterSpacing: 0.5),
@@ -847,6 +1024,62 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          // Group Member Aadhar Photo Upload
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _additionalTravelers[idx]['aadhar_photo_url'] != null
+                  ? Colors.green.withOpacity(0.04)
+                  : Colors.red.withOpacity(0.04),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: _additionalTravelers[idx]['aadhar_photo_url'] != null
+                    ? Colors.green.withOpacity(0.2)
+                    : Colors.red.withOpacity(0.2),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _additionalTravelers[idx]['aadhar_photo_url'] != null ? Icons.verified : Icons.document_scanner_outlined,
+                  size: 16,
+                  color: _additionalTravelers[idx]['aadhar_photo_url'] != null ? Colors.green : Colors.red,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _additionalTravelers[idx]['aadhar_photo_url'] != null
+                        ? 'Aadhar Card Photo Attached ✓'
+                        : 'Aadhar Card Photo Required *',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: _additionalTravelers[idx]['aadhar_photo_url'] != null ? Colors.green.shade800 : Colors.red.shade800,
+                    ),
+                  ),
+                ),
+                _additionalTravelers[idx]['is_uploading_aadhar'] == true
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => _uploadAadharPhoto(travelerIndex: idx),
+                        icon: Icon(
+                          _additionalTravelers[idx]['aadhar_photo_url'] != null ? Icons.refresh : Icons.upload_file,
+                          size: 13,
+                        ),
+                        label: Text(
+                          _additionalTravelers[idx]['aadhar_photo_url'] != null ? 'CHANGE' : 'UPLOAD',
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -875,30 +1108,51 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              _declarationSigned
-                  ? 'Risk Declaration Signed ✓'
-                  : 'Safety Waiver Required',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _declarationSigned
+                      ? 'Risk Declaration Signed for ${_trip.title} ✓'
+                      : 'Sign Risk Declaration for ${_trip.title} *',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  _declarationSigned
+                      ? 'Legal & medical waiver attached'
+                      : 'Digital signature required for this trek',
+                  style: const TextStyle(fontSize: 9.5, color: Colors.grey),
+                ),
+              ],
             ),
           ),
-          if (!_declarationSigned)
-            TextButton(
-              onPressed: () async {
-                final res = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (c) =>
-                        DeclarationFormScreen(tripTitle: _trip.title),
-                  ),
-                );
-                if (res == true) setState(() => _declarationSigned = true);
-              },
-              child: const Text(
-                'SIGN NOW',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
-              ),
+          TextButton(
+            onPressed: () async {
+              final res = await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (c) =>
+                      DeclarationFormScreen(tripTitle: _trip.title),
+                ),
+              );
+              if (res != null && (res == true || res is String)) {
+                setState(() {
+                  _declarationSigned = true;
+                  if (res is String) _declarationUrl = res;
+                });
+              }
+            },
+            style: TextButton.styleFrom(
+              backgroundColor: _declarationSigned ? Colors.grey.shade200 : const Color(0xFFD32F2F),
+              foregroundColor: _declarationSigned ? Colors.black87 : Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             ),
+            child: Text(
+              _declarationSigned ? 'REVIEW / RE-SIGN' : 'SIGN NOW',
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+            ),
+          ),
         ],
       ),
     );
@@ -1635,6 +1889,15 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
                       );
                       return;
                     }
+                    if (_aadharPhotoUrl == null || _aadharPhotoUrl!.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Please upload an Aadhar card photo / PDF for the lead explorer'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                      return;
+                    }
                     if (_addressCtrl.text.trim().isEmpty) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
@@ -1650,6 +1913,7 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
                       final ageCtrl = t['age'] as TextEditingController;
                       final aadharCtrl = t['aadhar'] as TextEditingController;
                       final phoneCtrl = t['phone'] as TextEditingController;
+                      final aadharPhoto = t['aadhar_photo_url']?.toString();
 
                       if (nameCtrl.text.trim().isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -1681,6 +1945,15 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('Please enter a valid 12-digit Aadhar number for Group Member #${i + 2}'),
+                          ),
+                        );
+                        return;
+                      }
+                      if (aadharPhoto == null || aadharPhoto.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Please upload an Aadhar card photo for Group Member #${i + 2}'),
+                            backgroundColor: Colors.red,
                           ),
                         );
                         return;
@@ -1728,13 +2001,14 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
                   }
                   setState(() => _currentStep++);
                 } else {
-                  if (_paymentMethod == 'UPI' && _paymentProofPath == null) {
+                  if ((_paymentMethod == 'Cash+Advance' || _paymentMethod == 'Prepaid') && _paymentProofPath == null) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Please upload payment screenshot'),
+                        content: Text('Please upload the payment / transfer screenshot to proceed with booking.'),
+                        backgroundColor: Colors.red,
                       ),
                     );
-                    // bypass for testing
+                    return;
                   }
                   widget.onConfirm(
                     total,
@@ -1757,6 +2031,8 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
                         'gender': _gender,
                         'phone': _phoneCtrl.text.trim(),
                         'aadhar': _aadharCtrl.text.trim(),
+                        'aadhar_photo_url': _aadharPhotoUrl,
+                        'declaration_url': _declarationUrl,
                         'address': _addressCtrl.text.trim(),
                         'travel_type': _travelType,
                         'tent_sharing': _tentSharingRequired,
@@ -1770,6 +2046,7 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
                         'gender': (t['gender'] ?? 'Male').toString(),
                         'phone': (t['phone'] as TextEditingController).text.trim(),
                         'aadhar': (t['aadhar'] as TextEditingController).text.trim(),
+                        'aadhar_photo_url': t['aadhar_photo_url'],
                         'travel_type': _travelType,
                         'tent_sharing': _tentSharingRequired,
                         'room_sharing': _roomSharingRequired,
@@ -1794,9 +2071,9 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
               ),
               child: Text(
                 isLastStep
-                    ? (_paymentMethod == 'UPI'
-                          ? 'CONFIRM & SUBMIT'
-                          : 'BOOK NOW')
+                    ? (_paymentMethod == 'Cash'
+                          ? 'CONFIRM CASH BOOKING'
+                          : 'CONFIRM & SUBMIT PAYMENT')
                     : 'CONTINUE',
               ),
             ),
@@ -1807,71 +2084,178 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
   }
 
   Widget _buildStepPayment(double total) {
+    final advanceAmount = (total * 0.30).roundToDouble(); // 30% advance deposit or min ₹1500
+    final advanceToPay = advanceAmount < 1000 ? (total < 1000 ? total : 1000.0) : advanceAmount;
+    final remainingAtCamp = (total - advanceToPay).clamp(0.0, double.infinity);
+
     return FadeIn(
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
           const Text(
-            'PAYMENT METHOD',
+            'SELECT PAYMENT MODE',
             style: TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 12,
               color: Colors.blueGrey,
+              letterSpacing: 0.5,
             ),
           ),
           const SizedBox(height: 16),
           _paymentOption(
-            'UPI Transfer (Instant)',
-            'Pay via GPay, PhonePe, etc.',
-            Icons.account_balance_wallet,
-            'UPI',
+            'Cash + Advance Booking (Recommended)',
+            'Pay ₹${advanceToPay.toInt()} advance now & balance ₹${remainingAtCamp.toInt()} in cash at base camp / pickup',
+            Icons.account_balance_wallet_outlined,
+            'Cash+Advance',
           ),
           _paymentOption(
-            'WhatsApp Confirmation',
-            'Manual chat verification',
-            Icons.chat,
-            'WhatsApp',
+            'Full Prepaid Payment',
+            'Pay 100% full amount ₹${total.toInt()} now via UPI QR / Bank Transfer',
+            Icons.verified_outlined,
+            'Prepaid',
           ),
           _paymentOption(
-            'Cash at Base Camp',
-            'Pay when you arrive',
+            'Full Cash on Arrival',
+            'Pay 100% ₹${total.toInt()} in cash at base camp / pickup point (Requires Admin Approval)',
             Icons.payments_outlined,
             'Cash',
           ),
-          const SizedBox(height: 24),
-          if (_paymentMethod == 'UPI') ...[
+          const SizedBox(height: 20),
+
+          // ── PAYMENT DETAILS CONTAINER FOR BANK / UPI / QR ─────────────────────
+          if (_paymentMethod == 'Cash+Advance' || _paymentMethod == 'Prepaid') ...[
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.05),
+                color: Colors.blue.withOpacity(0.04),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: Colors.blue.withOpacity(0.2)),
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
-                    'SEND ₹${total.toInt()} TO:',
+                    _paymentMethod == 'Cash+Advance'
+                        ? 'TRANSFER ADVANCE AMOUNT: ₹${advanceToPay.toInt()}'
+                        : 'TRANSFER FULL AMOUNT: ₹${total.toInt()}',
                     style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'tripindia@okaxis',
-                    style: TextStyle(
-                      fontSize: 20,
+                      fontSize: 13,
                       fontWeight: FontWeight.w900,
                       color: Colors.blueAccent,
+                      letterSpacing: 0.5,
                     ),
                   ),
+                  if (_paymentMethod == 'Cash+Advance') ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Remaining balance ₹${remainingAtCamp.toInt()} to be paid in cash at base camp / pickup.',
+                      style: const TextStyle(fontSize: 10, color: Colors.green, fontWeight: FontWeight.bold),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                   const SizedBox(height: 16),
+
+                  // Display QR Code if available
+                  if (_paymentQrUrl.isNotEmpty) ...[
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 10),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.network(
+                          _paymentQrUrl,
+                          height: 180,
+                          width: 180,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // Official UPI ID
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade300),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('OFFICIAL UPI ID', style: TextStyle(fontSize: 8, color: Colors.grey, fontWeight: FontWeight.bold)),
+                            Text(_paymentUpiId, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Colors.black87)),
+                          ],
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.copy, size: 18, color: Colors.blueAccent),
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: _paymentUpiId));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('UPI ID copied to clipboard!')),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Bank Account Details Accordion
+                  Theme(
+                    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                      collapsedBackgroundColor: Colors.white,
+                      backgroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade300)),
+                      collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade300)),
+                      leading: const Icon(Icons.account_balance, color: Colors.teal, size: 20),
+                      title: const Text('Bank Transfer (NEFT / IMPS)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      subtitle: const Text('Tap to view bank account details', style: TextStyle(fontSize: 9, color: Colors.grey)),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Divider(),
+                              _bankDetailRow('Beneficiary:', _bankDetails['account_holder'] ?? 'Trek With Mussafirr'),
+                              _bankDetailRow('Account No:', _bankDetails['account_number'] ?? '50200084729103'),
+                              _bankDetailRow('IFSC Code:', _bankDetails['ifsc'] ?? 'HDFC0000225'),
+                              _bankDetailRow('Bank Name:', _bankDetails['bank_name'] ?? 'HDFC Bank'),
+                              _bankDetailRow('Branch:', _bankDetails['branch'] ?? 'Rajendra Nagar, Dehradun'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 18),
                   const Text(
-                    'Upload your payment screenshot below for verification.',
+                    'UPLOAD PAYMENT SCREENSHOT (MANDATORY) *',
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.blueGrey),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Upload the transfer receipt or screenshot so admin can review and confirm your booking.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 10, color: Colors.grey),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+
                   if (_isUploadingProof)
                     const Padding(
                       padding: EdgeInsets.all(12.0),
@@ -1886,6 +2270,12 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
                     )
                   else
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: _paymentProofPath != null ? Colors.green.withOpacity(0.08) : Colors.white,
+                        side: BorderSide(color: _paymentProofPath != null ? Colors.green : Colors.blueAccent),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
                       onPressed: () async {
                         try {
                           final result = await FilePicker.platform.pickFiles(
@@ -1901,7 +2291,6 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
                           final user = Supabase.instance.client.auth.currentUser;
                           final fileName = 'payment_${user?.id ?? "guest"}_${DateTime.now().millisecondsSinceEpoch}.$ext';
                           
-                          // Upload to Supabase Storage 'payment_proofs' bucket
                           await Supabase.instance.client.storage
                               .from('payment_proofs')
                               .uploadBinary(
@@ -1923,7 +2312,7 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
                               _isUploadingProof = false;
                             });
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Payment screenshot uploaded successfully!'), backgroundColor: Colors.green),
+                              const SnackBar(content: Text('✅ Payment screenshot uploaded successfully!'), backgroundColor: Colors.green),
                             );
                           }
                         } catch (e) {
@@ -1936,26 +2325,26 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
                         }
                       },
                       icon: Icon(
-                        _paymentProofPath == null
-                            ? Icons.upload_file
-                            : Icons.check_circle,
-                        color: _paymentProofPath == null
-                            ? Colors.blue
-                            : Colors.green,
+                        _paymentProofPath == null ? Icons.upload_file : Icons.check_circle,
+                        color: _paymentProofPath == null ? Colors.blueAccent : Colors.green,
                       ),
                       label: Text(
-                        _paymentProofPath == null
-                            ? 'PICK FROM GALLERY / FILES'
-                            : 'PROOF ATTACHED (TAP TO REPLACE)',
+                        _paymentProofPath == null ? 'UPLOAD PAYMENT RECEIPT / SCREENSHOT' : 'RECEIPT ATTACHED (TAP TO REPLACE)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: _paymentProofPath == null ? Colors.blueAccent : Colors.green,
+                        ),
                       ),
                     ),
+
                   if (_paymentProofPath != null) ...[
                     const SizedBox(height: 12),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
                       child: Image.network(
                         _paymentProofPath!,
-                        height: 100,
+                        height: 140,
                         width: double.infinity,
                         fit: BoxFit.cover,
                         errorBuilder: (ctx, _, __) => const SizedBox.shrink(),
@@ -1966,12 +2355,47 @@ class _TripBookingSheetState extends State<TripBookingSheet> {
               ),
             ),
           ],
-          if (_paymentMethod == 'WhatsApp') ...[
-            const Text(
-              'After clicking BOOK NOW, you will be redirected to WhatsApp to share your booking ID and complete payment manually.',
-              style: TextStyle(fontSize: 11, color: Colors.grey),
+
+          if (_paymentMethod == 'Cash') ...[
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.amber.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.amber.withOpacity(0.3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: const [
+                      Icon(Icons.info_outline, color: Colors.amber, size: 20),
+                      SizedBox(width: 8),
+                      Text('Cash On Arrival Policy', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Your booking request will be placed in PENDING status. Admin will review and confirm your slot. You can pay 100% amount directly in cash when arriving at base camp or pickup hub.',
+                    style: TextStyle(fontSize: 11, color: Colors.black87, height: 1.4),
+                  ),
+                ],
+              ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _bankDetailRow(String label, String val) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          Text(val, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
         ],
       ),
     );

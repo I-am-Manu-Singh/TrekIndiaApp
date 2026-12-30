@@ -155,8 +155,10 @@ class DatabaseService {
         'trip_price': tripPrice,
         'pickup_price': pickupPrice,
         'total_price': totalPrice,
-        'paid_amount': (paymentMethod == 'UPI' || paymentMethod == 'Card') ? totalPrice : 0,
-        'payment_status': (paymentMethod == 'UPI') ? 'Verifying' : (paymentMethod == 'Card' ? 'Paid' : 'Pending'),
+        'paid_amount': (paymentMethod == 'Prepaid' || paymentMethod == 'Card')
+            ? totalPrice
+            : (paymentMethod == 'Cash+Advance' ? ((totalPrice * 0.30) < 1000 ? (totalPrice < 1000 ? totalPrice : 1000.0) : (totalPrice * 0.30).roundToDouble()) : 0),
+        'payment_status': (paymentMethod == 'Cash+Advance' || paymentMethod == 'Prepaid') ? 'Verifying' : (paymentMethod == 'Card' ? 'Paid' : 'Pending'),
         'payment_method': paymentMethod,
         'payment_proof_url': paymentProof,
         'hiker_name': fullName,
@@ -180,6 +182,9 @@ class DatabaseService {
         if (primary['room_sharing'] != null) bookingPayload['room_sharing'] = primary['room_sharing'];
         if (primary['age'] != null) bookingPayload['age'] = primary['age'];
         if (primary['gender'] != null) bookingPayload['gender'] = primary['gender'];
+        if (primary['declaration_url'] != null && primary['declaration_url'].toString().isNotEmpty) {
+          bookingPayload['declaration_url'] = primary['declaration_url'];
+        }
       }
 
       dynamic bookingResponse;

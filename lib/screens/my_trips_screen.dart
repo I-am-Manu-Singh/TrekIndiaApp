@@ -291,6 +291,22 @@ class _MyTripsScreenState extends State<MyTripsScreen> with SingleTickerProvider
     final dateStr = booking['trip_date']?.toString();
     final tripDate = dateStr != null ? DateTime.parse(dateStr) : DateTime.now();
     final status = (booking['status'] ?? 'Confirmed').toString().toUpperCase();
+    final payStatus = (booking['payment_status'] ?? 'Pending').toString();
+
+    final Color payColor = () {
+      switch (payStatus.toLowerCase()) {
+        case 'paid':
+        case 'cash approved':
+        case 'advance paid':
+          return Colors.green;
+        case 'verifying':
+          return Colors.orange;
+        case 'rejected':
+          return Colors.red;
+        default:
+          return Colors.blueGrey;
+      }
+    }();
 
     return Column(
       children: [
@@ -311,6 +327,23 @@ class _MyTripsScreenState extends State<MyTripsScreen> with SingleTickerProvider
                   color: status == 'CANCELLED' ? Colors.red : (status == 'COMPLETED' ? Colors.blueGrey : Colors.green),
                   fontSize: 9,
                   fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: payColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: payColor.withOpacity(0.3)),
+              ),
+              child: Text(
+                payStatus.toUpperCase(),
+                style: TextStyle(
+                  color: payColor,
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ),
@@ -385,9 +418,55 @@ class _MyTripsScreenState extends State<MyTripsScreen> with SingleTickerProvider
   void _markAsComplete(String bookingId) async {
     try {
       final booking = (_upcomingBookings + _pastBookings).firstWhere((b) => b['id'] == bookingId);
-      final trip = booking['trip'];
+      final trip = booking['trip'] is Map ? booking['trip'] : {};
       final user = _client.auth.currentUser;
       if (user == null) return;
+
+      // ── Calculate Trek End Date ──
+      DateTime startDate = DateTime.now();
+      try {
+        final dateStr = booking['trip_date']?.toString();
+        if (dateStr != null) startDate = DateTime.parse(dateStr);
+      } catch (_) {}
+
+      final durationStr = (trip['duration'] ?? '1').toString();
+      final match = RegExp(r'\d+').firstMatch(durationStr);
+      final daysCount = match != null ? (int.tryParse(match.group(0)!) ?? 1) : 1;
+      final endDate = startDate.add(Duration(days: daysCount > 1 ? daysCount - 1 : 0));
+      
+      final today = DateTime.now();
+      final todayDateOnly = DateTime(today.year, today.month, today.day);
+      final endDateOnly = DateTime(endDate.year, endDate.month, endDate.day);
+
+      if (todayDateOnly.isBefore(endDateOnly)) {
+        final formattedEndDate = DateFormat('dd MMM, yyyy').format(endDate);
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Row(
+                children: [
+                  Icon(Icons.hourglass_top_rounded, color: Colors.orange),
+                  SizedBox(width: 8),
+                  Text('Trek In Progress', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                ],
+              ),
+              content: Text(
+                'You can mark this trek as complete on or after your expedition end date ($formattedEndDate).\n\nEnjoy the journey and summit safely!',
+                style: const TextStyle(fontSize: 13),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('GOT IT', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          );
+        }
+        return;
+      }
 
       await DatabaseService().completeTrip(
         bookingId: bookingId,
@@ -396,9 +475,9 @@ class _MyTripsScreenState extends State<MyTripsScreen> with SingleTickerProvider
       );
 
       _fetchData();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ACHIEVEMENT UNLOCKED: Trip marked as completed!'), backgroundColor: Colors.green));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🎉 ACHIEVEMENT UNLOCKED: Trek completed! Certificate is now available.'), backgroundColor: Colors.green));
     } catch (e) {
-       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('MISSION FAILED: $e'), backgroundColor: Colors.red));
+       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to complete trek: $e'), backgroundColor: Colors.red));
     }
   }
 
@@ -514,18 +593,44 @@ class _MyTripsScreenState extends State<MyTripsScreen> with SingleTickerProvider
                     _priceRow('Base Package:', '₹${booking['base_price'] ?? 0}'),
                     if ((booking['pickup_price'] ?? 0) > 0) _priceRow('Pickup Surcharge:', '₹${booking['pickup_price'] ?? 0}'),
                     
-                    // Explicit Gear/Other calculation
-                    () {
-                      final total = double.tryParse(booking['total_price'].toString()) ?? 0;
-                      final base = double.tryParse((booking['base_price'] ?? 0).toString()) ?? 0;
-                      final pickup = double.tryParse((booking['pickup_price'] ?? 0).toString()) ?? 0;
-                      final extras = total - base - pickup;
-                      
-                      if (extras > 0) {
-                        return _priceRow('Gear & Extra Services:', '₹${extras.toInt()}');
-                      }
-                      return const SizedBox.shrink();
-                    }(),
+                    // Detailed Itemized Breakdown of Gear & Services
+                    if (booking['addons'] != null) ...[
+                      if (booking['addons'] is List)
+                        ...(booking['addons'] as List).map((a) {
+                          if (a is Map) {
+                            final name = a['name'] ?? a['title'] ?? 'Extra Addon';
+                            final price = a['price'] ?? a['cost'] ?? 0;
+                            final qty = a['quantity'] ?? a['count'] ?? 1;
+                            return _priceRow('$name (x$qty):', '₹${(double.tryParse(price.toString()) ?? 0).toInt() * (int.tryParse(qty.toString()) ?? 1)}');
+                          }
+                          return const SizedBox.shrink();
+                        })
+                      else if (booking['addons'] is Map)
+                        ...(booking['addons'] as Map).entries.map((entry) {
+                          final name = entry.key.toString();
+                          final val = entry.value;
+                          if (val is Map) {
+                            final price = val['price'] ?? 0;
+                            final qty = val['qty'] ?? val['quantity'] ?? 1;
+                            return _priceRow('$name (x$qty):', '₹${(double.tryParse(price.toString()) ?? 0).toInt() * (int.tryParse(qty.toString()) ?? 1)}');
+                          } else if (val is num && val > 0) {
+                            return _priceRow('$name:', '₹$val');
+                          }
+                          return const SizedBox.shrink();
+                        }),
+                    ] else ...[
+                      () {
+                        final total = double.tryParse(booking['total_price'].toString()) ?? 0;
+                        final base = double.tryParse((booking['base_price'] ?? 0).toString()) ?? 0;
+                        final pickup = double.tryParse((booking['pickup_price'] ?? 0).toString()) ?? 0;
+                        final extras = total - base - pickup;
+                        
+                        if (extras > 0) {
+                          return _priceRow('Gear Rentals & Extra Services:', '₹${extras.toInt()}');
+                        }
+                        return const SizedBox.shrink();
+                      }(),
+                    ],
                     const Divider(height: 32),
                     const SizedBox(height: 20),
                     if (booking['status']?.toString().toLowerCase() == 'cancelled') ...[

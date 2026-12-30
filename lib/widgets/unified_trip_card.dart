@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'trek_network_image.dart';
 import 'package:animate_do/animate_do.dart';
 import '../models/trip.dart';
 import '../screens/trip_detail_screen.dart';
@@ -118,8 +118,9 @@ class UnifiedTripCard extends StatelessWidget {
           tag: heroTag ?? 'trip_img_${trip.id}',
           child: ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            child: CachedNetworkImage(
-              imageUrl: trip.imageUrl ?? '',
+            child: TrekNetworkImage(
+              primaryUrl: trip.imageUrl ?? '',
+              fallbackUrls: trip.images,
               height: 140, // 👈 UNIFORM COMPACT HEIGHT
               width: double.infinity,
               fit: BoxFit.cover,
@@ -128,7 +129,7 @@ class UnifiedTripCard extends StatelessWidget {
               placeholder: (context, url) => Container(
                 color: isDark ? Colors.grey[800] : Colors.grey[100],
               ),
-              errorWidget: (context, url, error) => Container(
+              errorBuilder: (context) => Container(
                 color: isDark
                     ? const Color(0xFF424242)
                     : const Color(0xFFEEEEEE),

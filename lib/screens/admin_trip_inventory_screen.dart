@@ -40,7 +40,7 @@ class _AdminTripInventoryScreenState extends State<AdminTripInventoryScreen> {
     'min_height', 'max_height', 'min_temp', 'max_temp', 'weather',
     'package_type', 'rating', 'total_distance', 'slot_capacity', 'latitude', 'longitude',
     'google_map_link', 'terms_conditions', 'cancellation_policy', 'trip_story',
-    'image_url', 'images', 'inclusions', 'exclusions', 'carry_list', 'description',
+    'image_url', 'images', 'inclusions', 'exclusions', 'carry_list',
   ];
 
   @override
@@ -294,7 +294,6 @@ class _AdminTripInventoryScreenState extends State<AdminTripInventoryScreen> {
       listToStr(t['inclusions']),
       listToStr(t['exclusions']),
       listToStr(t['carry_list']),
-      (t['description'] ?? '').toString().replaceAll('\n', ' '),
     ];
   }
 

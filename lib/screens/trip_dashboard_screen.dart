@@ -304,6 +304,7 @@ class _TripDashboardScreenState extends State<TripDashboardScreen> {
 ),
 const SizedBox(height: 28),
                       const Text('UPCOMING ADVENTURES', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10, letterSpacing: 1.5, color: Colors.grey)),
+                      const SizedBox(height: 12),
                       if (_activeBookings.isEmpty) _emptyTripsCard()
                       else ..._activeBookings.map((b) => _tripCard(b)).toList(),
                     ],

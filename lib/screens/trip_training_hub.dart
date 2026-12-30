@@ -46,7 +46,7 @@ class _TripTrainingHubState extends State<TripTrainingHub> {
     {
       'title': 'Bodyweight Ascender',
       'category': 'Fitness',
-      'desc': 'Build tripking stamina without equipment',
+      'desc': 'Build Trekking stamina without equipment',
       'time': '15 min',
       'level': 'Pro',
       'color': Colors.orangeAccent,

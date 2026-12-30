@@ -11,9 +11,11 @@ class AppInfoScreen extends StatelessWidget {
   const AppInfoScreen({super.key});
 
   final String companyName = "TREK WITH MUSSAFIRR";
-  final String phoneNumber = "+91 919756 399115";
-  final String supportEmail = "mussafirr1@gmail.com";
-  final String website = "https://trekwithmussafirr.com";
+  final String phoneNumber = "9756399115";
+  final String secondaryPhone = "6399116915";
+  final String supportEmail = "trekwithmussafirr@gmail.com";
+  final String website = "https://www.trekwithmussafirr.com";
+  final String websiteDisplay = "www.trekwithmussafirr.com";
   final String version = "1.0.0+1";
 
   Future<void> _launchUrl(String url) async {
@@ -119,7 +121,7 @@ class AppInfoScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _socialBtn(FontAwesomeIcons.instagram, () => _launchUrl('https://instagram.com'), isDark),
+                _socialBtn(FontAwesomeIcons.instagram, () => _launchUrl('https://www.instagram.com/trekwithmusafir.in/'), isDark),
                 _socialBtn(FontAwesomeIcons.facebook, () => _launchUrl('https://facebook.com'), isDark),
                 _socialBtn(FontAwesomeIcons.twitter, () => _launchUrl('https://twitter.com'), isDark),
                 _socialBtn(FontAwesomeIcons.youtube, () => _launchUrl('https://youtube.com'), isDark),
@@ -128,9 +130,9 @@ class AppInfoScreen extends StatelessWidget {
             const SizedBox(height: 12),
             _buildSectionTitle('CUSTOMER SUPPORT'),
             const SizedBox(height: 12),
-            _infoTile(Icons.phone_outlined, 'Customer Support Number', phoneNumber, () => _launchUrl('tel:$phoneNumber'), isDark),
+            _infoTile(Icons.phone_outlined, 'Customer Support Number', '$phoneNumber / $secondaryPhone', () => _launchUrl('tel:+91$phoneNumber'), isDark),
             _infoTile(Icons.email_outlined, 'Customer Support Email', supportEmail, () => _launchUrl('mailto:$supportEmail'), isDark),
-            _infoTile(Icons.language_outlined, 'Official Website', website, () => _launchUrl(website), isDark),
+            _infoTile(Icons.language_outlined, 'Official Website', websiteDisplay, () => _launchUrl(website), isDark),
             const SizedBox(height: 12),
             _buildSectionTitle('IMPORTANT DOCUMENTS'),
             const SizedBox(height: 12),
@@ -150,8 +152,9 @@ class AppInfoScreen extends StatelessWidget {
                 fontSize: 10,
               ),
             ),
+            
             const Text(
-              'E2E ENCRYPTED TRIP DATA',
+              'Made by Manpreet Singh.',
               style: TextStyle(
                 color: Color(0xFFD32F2F),
                 fontSize: 8,

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -171,10 +172,12 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _isLoading = true);
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: kIsWeb ? null : 'io.supabase.trekbooking://login-callback/',
+        redirectTo: kIsWeb ? Uri.base.origin : 'io.supabase.trekbooking://login-callback/',
       );
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -399,3 +402,4 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
+

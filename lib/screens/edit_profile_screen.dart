@@ -324,10 +324,6 @@ Widget _buildDocumentsSection(bool isDark) {
         const Divider(height: 20),
 
         _docRow(Icons.badge_outlined, 'PASSPORT / ID PROOF', _userData?['passport_url'], 'passport_url', isDark),
-
-        const Divider(height: 20),
-
-        _docRow(Icons.assignment_turned_in_outlined, 'USER DECLARATION FORM', _userData?['declaration_url'], 'declaration_url', isDark),
       ],
     ),
   );
@@ -559,7 +555,6 @@ Widget _buildDocumentsSection(bool isDark) {
 
       await _client.from('profiles').update({
         field: publicUrl,
-        'updated_at': DateTime.now().toIso8601String(),
       }).eq('id', user.id);
 
       if (mounted) {

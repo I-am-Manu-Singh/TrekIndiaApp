@@ -680,13 +680,19 @@ Widget _notificationBadge({Color? iconColor}) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    return SingleChildScrollView(
-      physics: kIsWeb
-          ? const ClampingScrollPhysics()
-          : const BouncingScrollPhysics(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return RefreshIndicator(
+      onRefresh: () async {
+        await _handleInitialLoad();
+      },
+      color: const Color(0xFFD32F2F),
+      backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1100),
@@ -821,8 +827,9 @@ Widget _notificationBadge({Color? iconColor}) {
           if (!kIsWeb) const SizedBox(height: 100),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildPackagesSection() {
     final query = _searchController.text.toLowerCase().trim();
@@ -2972,7 +2979,6 @@ Widget _notificationBadge({Color? iconColor}) {
                                 'user_id': user?.id,
                                 'subject': '[$enquiryType] ${subjectCtrl.text.trim()}',
                                 'message': '${msgCtrl.text.trim()}\n\nContact Details:\nName: ${nameCtrl.text}\nPhone: ${phoneCtrl.text}\nEmail: ${emailCtrl.text}',
-                                'status': 'pending',
                                 'created_at': DateTime.now().toIso8601String(),
                               });
                               if (mounted) {
@@ -3431,7 +3437,7 @@ Widget _notificationBadge({Color? iconColor}) {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Email: mussafirr1@gmail.com',
+                      'Email: trekwithmussafirr@gmail.com',
                       style: TextStyle(
                         color: Colors.grey.shade400,
                         fontSize: 12,
@@ -3439,7 +3445,15 @@ Widget _notificationBadge({Color? iconColor}) {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Phone: +91 9756399115',
+                      'Phone: 9756399115 / 6399116915',
+                      style: TextStyle(
+                        color: Colors.grey.shade400,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Website: www.trekwithmussafirr.com',
                       style: TextStyle(
                         color: Colors.grey.shade400,
                         fontSize: 12,

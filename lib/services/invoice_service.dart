@@ -1,10 +1,8 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
 
 class InvoiceService {
@@ -56,7 +54,7 @@ class InvoiceService {
                           pw.Text('trekwithmussafirr', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
                           pw.Text('Trek With Mussafirr Adventure LLP', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey800)),
                           pw.Text('383 St. No. 11, Rajendra Nagar, Shiv Complex, Dehradun - 248001', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
-                          pw.Text('Email: mussafirr1@gmail.com • Web: trekwithmussafirr.com', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
+                          pw.Text('Email: trekwithmussafirr@gmail.com • Phone: 9756399115 / 6399116915 • Web: www.trekwithmussafirr.com', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
                         ],
                       ),
                     ],
@@ -261,7 +259,7 @@ class InvoiceService {
                           pw.Text('trekwithmussafirr', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
                           pw.Text('Trek With Mussafirr Adventure LLP', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey800)),
                           pw.Text('383 St. No. 11, Rajendra Nagar, Shiv Complex, Dehradun - 248001', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
-                          pw.Text('Email: mussafirr1@gmail.com • Web: trekwithmussafirr.com', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
+                          pw.Text('Email: trekwithmussafirr@gmail.com • Phone: 9756399115 / 6399116915 • Web: www.trekwithmussafirr.com', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
                         ],
                       ),
                     ],
@@ -406,7 +404,7 @@ class InvoiceService {
                           pw.Text('trekwithmussafirr', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
                           pw.Text('Trek With Mussafirr Adventure LLP', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey800)),
                           pw.Text('383 St. No. 11, Rajendra Nagar, Shiv Complex, Dehradun - 248001', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
-                          pw.Text('Email: mussafirr1@gmail.com • Web: trekwithmussafirr.com', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
+                          pw.Text('Email: trekwithmussafirr@gmail.com • Phone: 9756399115 / 6399116915 • Web: www.trekwithmussafirr.com', style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600)),
                         ],
                       ),
                     ],
@@ -669,7 +667,7 @@ class InvoiceService {
           _termParagraph('5. Documentation and Permits',
               'All required documentation must be submitted by the Participant prior to the Trip. TWM is not liable for failure to provide services due to incomplete, incorrect, or missing documentation.'),
           _termParagraph('6. Communication',
-              'All official communication shall be made via the email ID submitted during registration. Participants must notify TWM at mussafirr1@gmail.com of any changes. You consent to receive communications via email, phone calls, and SMS.'),
+              'All official communication shall be made via the email ID submitted during registration. Participants must notify TWM at trekwithmussafirr@gmail.com of any changes. You consent to receive communications via email, phone calls, and SMS.'),
           _termParagraph('7. Insurance Advisory',
               'TWM strongly encourages all Participants to obtain comprehensive travel insurance covering high-altitude trekking, illness, hospitalisation, evacuation, and trip cancellations. If not obtained, one is provided by default for Indian citizens as third-party insurance with zero liability on TWM.'),
           _termParagraph('8. Amenities and Conditions',

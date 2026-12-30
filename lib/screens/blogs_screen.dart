@@ -29,7 +29,7 @@ class _BlogsScreenState extends State<BlogsScreen> {
   final _searchCtrl = TextEditingController();
   RealtimeChannel? _blogSubscription;
 
-  final List<String> _categories = ['All', 'Summit', 'Tripking', 'Life', 'Wellness', 'Review', 'Gear', 'Wildlife', 'History', 'Solo', 'Group'];
+  final List<String> _categories = ['All', 'Summit', 'Trekking', 'Life', 'Wellness', 'Review', 'Gear', 'Wildlife', 'History', 'Solo', 'Group'];
 
   Future<void> _fetchBlogs({bool showLoading = true}) async {
     try {

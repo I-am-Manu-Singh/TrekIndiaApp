@@ -7,7 +7,7 @@ import '../services/whatsapp_service.dart';
 import '../services/invoice_service.dart';
 import '../models/trip.dart';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import '../widgets/trek_network_image.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
@@ -658,7 +658,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   pw.Text(
-                    'trekwithmussafirr • 383 street no. 11 Rajendra Nagar, Shiv Complex, Dehradun • mussafirr1@gmail.com',
+                    'trekwithmussafirr • 383 street no. 11 Rajendra Nagar, Shiv Complex, Dehradun • trekwithmussafirr@gmail.com • 9756399115 / 6399116915',
                     style: const pw.TextStyle(fontSize: 6.5, color: PdfColors.grey600),
                   ),
                   pw.Text(
@@ -1192,7 +1192,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
                     ],
                   ),
                 ),
-                if (currentTrip.description.isNotEmpty) ...[
+                if ((currentTrip.tripStory?.isNotEmpty ?? false) || currentTrip.description.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   const Text(
                     'ROUTE & EXPEDITION BRIEFING',
@@ -1377,7 +1377,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
                 const SizedBox(height: 8),
                 const Center(
                   child: Text(
-                    'trekwithmussafirr • 383 Rajendra Nagar, Dehradun • mussafirr1@gmail.com',
+                    'trekwithmussafirr • 383 Rajendra Nagar, Dehradun • trekwithmussafirr@gmail.com • 9756399115 / 6399116915',
                     style: TextStyle(
                       fontSize: 9,
                       color: Colors.grey,
@@ -1629,12 +1629,13 @@ class _TripDetailScreenState extends State<TripDetailScreen>
               tag: index == 0
                   ? (widget.heroTag ?? 'trip_image_${currentTrip.id}')
                   : 'trip_image_extra_${currentTrip.id}_$index',
-              child: CachedNetworkImage(
-                imageUrl: imageUrl,
+              child: TrekNetworkImage(
+                primaryUrl: imageUrl,
+                fallbackUrls: displayImages.where((u) => u.isNotEmpty && u != imageUrl).toList(),
                 fit: BoxFit.cover,
                 placeholder: (context, url) =>
                     Container(color: Colors.grey[200]),
-                errorWidget: (context, url, error) => _buildFallbackCover(),
+                errorBuilder: (context) => _buildFallbackCover(),
               ),
             );
           },
@@ -1802,50 +1803,211 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     );
   }
 
-  Widget _buildInclusionsExclusions() {
-    final inclusions = currentTrip.inclusions;
-    final exclusions = currentTrip.exclusions;
+  static const List<String> defaultInclusions = [
+    'Transportation.',
+    'Accommodation (twin/triple sharing) in tents/homestays.',
+    'All meals during the trek (from dinner on Day 1 to breakfast on last day).',
+    'Experienced trek leader, local guide & support staff.',
+    'Permits, entry fees & forest charges.',
+    'First aid kit & basic medical assistance.',
+    'Bonfire (subject to weather conditions).',
+    'All applicable taxes.',
+  ];
 
-    if (inclusions.isEmpty && exclusions.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.info_outline, size: 40, color: Colors.grey.withOpacity(0.5)),
-              const SizedBox(height: 12),
-              const Text(
-                'Information not available',
-                style: TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Inclusions and exclusions details will be updated shortly.',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+  static const List<String> defaultExclusions = [
+    'Any kind of personal expenses.',
+    'Meals during transit (on the way to/from base camp).',
+    'Mules/porters to carry personal luggage.',
+    'Travel/medical insurance.',
+    'Any kind of emergency evacuation charges.',
+    'Anything not mentioned in the inclusions.',
+  ];
+
+  static const String defaultCancellationPolicy = '''CANCELLATION & REFUND POLICY
+Trek With Mussafirr
+
+At Trek With Mussafirr, we understand that travel plans can change. Our cancellation and refund policy is designed to ensure transparency and fairness for all participants.
+
+1. Cancellation by Participant
+If a participant wishes to cancel a confirmed booking, the following refund terms will apply:
+• 7 days or more before departure: 100% refund
+• 3–6 days before departure: 50% refund
+• 24–48 hours before departure: 90% refund
+• Less than 24 hours before departure: No refund
+• No-show / Late arrival: No refund
+
+Note: The 3–6 day slab is a proposed addition and should be confirmed by the company before publishing.
+
+2. Cancellation by Trek With Mussafirr
+If Trek With Mussafirr cancels a trip before the designated departure point due to operational or unforeseen circumstances, participants may choose:
+- A full refund of the eligible amount paid.
+- An alternative trek or departure date.
+
+3. Weather & Force Majeure
+In situations involving extreme weather, landslides, heavy snowfall, roadblocks, government restrictions, natural disasters or other circumstances beyond our control:
+- Trek With Mussafirr may modify, postpone or cancel the itinerary for safety reasons.
+- Participants may be offered an alternative date or trip.
+- Refunds, where applicable, will be assessed based on services already delivered and non-recoverable expenses, subject to applicable law.
+
+4. Refund Processing
+- Approved refunds will generally be processed within 7–10 working days.
+- Refunds will be made through the original payment method wherever possible.
+- Any applicable deductions will be communicated to the participant.
+
+5. Booking Transfer
+Participants may request a transfer of their booking to another available departure date or another person, subject to prior approval and availability. Any applicable price difference or non-recoverable costs will be communicated.
+
+6. Important Notes
+- Cancellation requests must be submitted through our official email or WhatsApp.
+- The cancellation date will be considered the date on which the written request is received.
+- Participants are advised to read the cancellation policy before making payment.
+- Any exceptional circumstances will be reviewed by Trek With Mussafirr on a case-by-case basis.
+
+Contact for Cancellation & Refund Queries
+Email: trekwithmussafirr@gmail.com
+Phone: 9756399115 / 6399116915
+Website: www.trekwithmussafirr.com
+
+TREK WITH MUSSAFIRR
+Escape Ordinary, Explore Extraordinary.''';
+
+  static const String defaultTermsConditions = '''TERMS & CONDITIONS
+TREK WITH MUSSAFIRR
+Terms of Service & Trip Participation Agreement
+
+By booking a trek, tour, expedition or adventure activity with Trek With Mussafirr (TWM), the participant agrees to the following Terms & Conditions.
+
+1. Booking & Payment Policy
+- Booking confirmation is subject to availability and receipt of the required payment.
+- Participants must verify all booking details, including trek dates, personal information and travel documents.
+- Payments must be made within the timelines communicated by Trek With Mussafirr.
+- Delayed payments may result in cancellation of the booking.
+- Discounts, promotional offers and vouchers are subject to their respective conditions.
+- Bookings are non-transferable unless approved by TWM.
+
+2. Risk & Participant Responsibility
+- Trekking, mountaineering and adventure activities involve inherent risks, including injuries, illness, accidents and death.
+- Participants voluntarily undertake these activities at their own risk.
+- Participants must be physically and mentally fit for the selected trek.
+- Any relevant medical condition, allergy or physical limitation must be disclosed before the trip.
+- Trek With Mussafirr takes reasonable safety precautions but cannot guarantee a completely risk-free experience.
+
+3. Medical Fitness & Safety
+- Participants are advised to undergo a medical examination before participating in high-altitude treks.
+- Participants must follow the instructions of trek leaders and guides.
+- Trek leaders reserve the right to restrict or discontinue participation if a person poses a safety risk to themselves or others.
+- Participants must carry prescribed medicines and necessary personal medical supplies.
+- Travel insurance covering high-altitude trekking, medical emergencies and evacuation is strongly recommended.
+
+4. Minor Participation Policy
+- Participants below 18 years must provide written consent from a parent or legal guardian.
+- Participants below 15 years must be accompanied by a parent or legal guardian.
+- TWM reserves the right to request age and identity proof.
+
+5. Documentation & Permits
+- Participants are responsible for providing valid identity documents and other required permits or certificates.
+- Any delay, cancellation or denial of service due to incorrect or incomplete documentation will be the participant's responsibility.
+
+6. Itinerary & Schedule Changes
+- Trek With Mussafirr reserves the right to modify, shorten, postpone or cancel any part of the itinerary due to weather conditions, roadblocks, transportation delays, government restrictions, health emergencies or other unforeseen circumstances.
+- Additional expenses arising from such changes may be payable by participants.
+- The safety of participants and trek staff will always be given priority.
+
+7. Cancellation & Refund Policy
+- Voluntary cancellation, withdrawal, non-utilisation of services or removal from a trip due to violation of safety rules will not qualify for a refund.
+- If Trek With Mussafirr cancels a trip before the designated pickup point due to unforeseen circumstances or Force Majeure, participants may choose:
+  - An alternative trip or date.
+  - A credit voucher valid for one year.
+- If a trip is abandoned after arrival at the designated pickup point, any alternative arrangement or credit voucher will be at the discretion of TWM.
+- In case of eligible cash refunds, only the amount originally paid in cash will be refundable in cash.
+- Payments made through vouchers, promotional codes, discounts or other non-cash methods are not eligible for cash refunds.
+- Approved refunds will generally be processed within 15–30 working days.
+
+8. Force Majeure
+Trek With Mussafirr shall not be held responsible for cancellations, delays or modifications caused by circumstances beyond its control, including:
+- Natural disasters, earthquakes and landslides.
+- Heavy snowfall, extreme weather and roadblocks.
+- Strikes, curfews and government restrictions.
+- Pandemics, political disturbances and other unforeseen emergencies.
+No additional compensation or liability shall arise from such circumstances, subject to applicable law.
+
+9. Expenses, Rentals & Exclusions
+Unless specifically mentioned in the selected package, the following are excluded:
+- Personal expenses, beverages and additional meals.
+- Travel insurance and medical expenses.
+- Emergency evacuation and rescue expenses.
+- Rental trekking equipment and personal gear.
+- Porter, mule and additional transportation services.
+- Any expenses arising from personal decisions or itinerary deviations.
+Rental equipment must be returned in proper condition. Participants will be responsible for damage, loss or misuse of rented equipment.
+
+10. Luggage & Personal Belongings
+All personal belongings, luggage, mobile phones, cameras and valuables are the sole responsibility of the participant. TWM shall not be responsible for loss, theft or damage.
+
+11. Optional Activities
+Any optional activity not included in the selected package is undertaken at the participant's own risk and expense.
+
+12. Medical Emergencies & Evacuation
+- All expenses related to medical treatment, hospitalisation, evacuation or repatriation shall be borne by the participant.
+- Trek With Mussafirr may assist with coordination during emergencies but shall not be financially responsible for such expenses.
+
+13. Third-Party Services
+- Trek With Mussafirr may engage independent guides, porters, mule operators, drivers and other third-party service providers.
+- These individuals are not employees of TWM.
+- TWM shall not be responsible for independent acts, misconduct, non-performance or delays caused by third-party service providers, subject to applicable law.
+
+14. Participant Conduct & Disqualification
+Participants must maintain discipline and follow all safety instructions.
+TWM reserves the right to discontinue a participant's trip in cases involving:
+- Alcohol or illegal drug consumption.
+- Smoking where prohibited or unsafe.
+- Misconduct, harassment or abusive behaviour.
+- Disobedience of safety instructions.
+- Behaviour that endangers other participants, staff or the environment.
+No refund shall be provided for removal due to such violations, subject to applicable law.
+
+15. Photography, Media & Privacy
+- By participating in a trip, participants grant TWM permission to use their photographs and videos for promotional and marketing purposes.
+- Participants who do not wish to be photographed or featured must inform TWM in writing at the time of booking.
+- Personal information will be collected and stored for operational and legal purposes and will not be sold to external parties.
+
+16. Complaints & Dispute Resolution
+- Any service-related complaint must be submitted through official email within 7 days of trip completion.
+- Both parties should attempt to resolve disputes amicably.
+- Unresolved disputes may be referred to arbitration in Dehradun, Uttarakhand, in accordance with applicable Indian law.
+
+17. Participant Declaration
+By booking or participating in any trip organised by Trek With Mussafirr, the participant confirms that:
+- They have read and understood these Terms & Conditions.
+- Participation is voluntary.
+- They understand the risks associated with trekking and adventure activities.
+- They agree to follow the instructions of trek leaders and company representatives.
+
+18. Governing Law & Jurisdiction
+This agreement shall be governed by the laws of India. Subject to applicable law, courts having jurisdiction in Dehradun, Uttarakhand, shall have jurisdiction over disputes arising from this agreement.
+
+19. Amendment of Terms
+Trek With Mussafirr reserves the right to update or modify these Terms & Conditions from time to time. Updated terms will be published on the official website.
+
+TREK WITH MUSSAFIRR
+Escape Ordinary, Explore Extraordinary.''';
+
+  Widget _buildInclusionsExclusions() {
+    final inclusions = currentTrip.inclusions.isNotEmpty ? currentTrip.inclusions : defaultInclusions;
+    final exclusions = currentTrip.exclusions.isNotEmpty ? currentTrip.exclusions : defaultExclusions;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (inclusions.isNotEmpty)
-            _buildCheckList('What is Included', inclusions, Colors.green),
-          if (inclusions.isNotEmpty && exclusions.isNotEmpty)
-            const SizedBox(height: 24),
-          if (exclusions.isNotEmpty)
-            _buildCheckList(
-              'What is Not Included',
-              exclusions,
-              Colors.redAccent,
-            ),
+          _buildCheckList('What is Included', inclusions, Colors.green),
+          const SizedBox(height: 28),
+          _buildCheckList(
+            'What is Not Included',
+            exclusions,
+            Colors.redAccent,
+          ),
         ],
       ),
     );
@@ -1957,11 +2119,11 @@ class _TripDetailScreenState extends State<TripDetailScreen>
         final items = currentTrip.carryList.isNotEmpty
             ? currentTrip.carryList
             : [
-                'Tripking Shoes',
+                'Trekking Shoes',
                 'Rucksack',
                 'Headtorch',
                 'Layered Clothing',
-                'Tripking Poles',
+                'Trekking Poles',
                 'Medical Kit',
               ];
 
@@ -2189,8 +2351,66 @@ class _TripDetailScreenState extends State<TripDetailScreen>
                 : currentTrip.description,
             style: const TextStyle(color: Colors.blueGrey, height: 1.6),
           ),
+          const SizedBox(height: 24),
+          _buildPolicyCard(
+            title: 'Cancellation & Refund Policy',
+            icon: Icons.monetization_on_outlined,
+            content: currentTrip.cancellationPolicy?.isNotEmpty == true
+                ? currentTrip.cancellationPolicy!
+                : defaultCancellationPolicy,
+          ),
+          const SizedBox(height: 12),
+          _buildPolicyCard(
+            title: 'Terms & Conditions',
+            icon: Icons.gavel_outlined,
+            content: currentTrip.termsConditions?.isNotEmpty == true
+                ? currentTrip.termsConditions!
+                : defaultTermsConditions,
+          ),
           const SizedBox(height: 32),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPolicyCard({
+    required String title,
+    required IconData icon,
+    required String content,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E222A) : Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? Colors.white12 : Colors.grey.shade300,
+        ),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          leading: Icon(icon, color: const Color(0xFFD32F2F), size: 20),
+          title: Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+            ),
+          ),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              content,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.55,
+                color: isDark ? Colors.white70 : Colors.blueGrey.shade800,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2743,47 +2963,6 @@ Widget _buildPackagesSection() {
               const Divider(),
               const SizedBox(height: 16),
               const Text(
-                'REQUIRED DOCUMENTS',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 12,
-                  letterSpacing: 1.5,
-                  color: Colors.grey,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (c) =>
-                        DeclarationFormScreen(tripTitle: currentTrip.title),
-                  ),
-                ),
-                icon: const Icon(Icons.draw_outlined),
-                label: const Text('SIGN RISK DECLARATION'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFD32F2F),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Declaration must be signed in-app before departure.',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 10,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Divider(),
-              const SizedBox(height: 16),
-              const Text(
                 'PICKUP & TRANSIT HUBS',
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
@@ -2852,14 +3031,14 @@ Widget _buildPackagesSection() {
               Text(
                 currentTrip.termsConditions?.isNotEmpty == true
                     ? currentTrip.termsConditions!
-                    : 'Standard company terms and conditions apply.',
+                    : defaultTermsConditions,
                 style: const TextStyle(fontSize: 12, height: 1.5),
               ),
               const SizedBox(height: 24),
               const Divider(),
               const SizedBox(height: 16),
               const Text(
-                'CANCELLATION POLICY',
+                'CANCELLATION & REFUND POLICY',
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 12,
@@ -2871,7 +3050,7 @@ Widget _buildPackagesSection() {
               Text(
                 currentTrip.cancellationPolicy?.isNotEmpty == true
                     ? currentTrip.cancellationPolicy!
-                    : 'Standard cancellation policies apply. Contact support for details.',
+                    : defaultCancellationPolicy,
                 style: const TextStyle(fontSize: 12, height: 1.5),
               ),
             ],
@@ -3500,7 +3679,21 @@ Widget _buildSeasonalOutlook() {
       barrierDismissible: false,
       builder: (c) {
         progressDialogContext = c;
-        return const Center(child: CircularProgressIndicator());
+        return const Center(
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Confirming your booking...', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ],
+              ),
+            ),
+          ),
+        );
       },
     );
 
@@ -3545,15 +3738,13 @@ Widget _buildSeasonalOutlook() {
         additionalTravelers: additionalTravelers,
         paymentMethod: payMethod,
         paymentProof: payProof,
-      ).timeout(const Duration(seconds: 8));
+      ).timeout(const Duration(seconds: 25));
     } catch (e) {
-      debugPrint('Booking request timeout/error: $e');
-    }
-
-    if (progressDialogContext != null && Navigator.canPop(progressDialogContext!)) {
-      Navigator.pop(progressDialogContext!);
-    } else if (mounted) {
-      Navigator.pop(context);
+      debugPrint('Booking request error: $e');
+    } finally {
+      if (progressDialogContext != null && Navigator.canPop(progressDialogContext!)) {
+        Navigator.pop(progressDialogContext!);
+      }
     }
 
     if (groupId != null && mounted) {

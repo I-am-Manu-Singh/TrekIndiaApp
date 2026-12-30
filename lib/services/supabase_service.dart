@@ -5,8 +5,8 @@ class SupabaseService {
   factory SupabaseService() => _instance;
   SupabaseService._internal();
 
-  static const String supabaseUrl = 'https://xtbrnguknecntvaxtasm.supabase.co';
-  static const String supabaseAnonKey = 'sb_publishable_AMnLvFmJ9T3OT86Od4p-iw_2m227znW';
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
   static Future<void> initialize() async {
     await Supabase.initialize(

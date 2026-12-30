@@ -12,6 +12,7 @@ import 'payment_ledger_screen.dart';
 import 'blogs_screen.dart';
 import 'admin_rewards_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:animate_do/animate_do.dart';
 import '../services/preferences_service.dart';
@@ -538,6 +539,20 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       () => _showDispatchSettingsDialog(),
     ),
     _dashboardCard(
+      'Declaration\nSettings',
+      Icons.gavel_outlined,
+      const Color(0xFFFFF3E0),
+      Colors.deepOrange,
+      () => _showDeclarationSettingsDialog(),
+    ),
+    _dashboardCard(
+      'Payment & Bank\nDetails',
+      Icons.account_balance,
+      const Color(0xFFE0F7FA),
+      Colors.teal,
+      () => _showPaymentSettingsDialog(),
+    ),
+    _dashboardCard(
       'Rewards\nPoints',
       Icons.card_giftcard,
       const Color(0xFFE8F5E9),
@@ -680,7 +695,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               keyboardType: TextInputType.emailAddress,
               decoration: InputDecoration(
                 labelText: 'Official Admin Email',
-                hintText: 'e.g. mussafirr1@gmail.com',
+                hintText: 'e.g. trekwithmussafirr@gmail.com',
                 prefixIcon: const Icon(Icons.email_outlined, color: Colors.deepPurple),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -724,6 +739,454 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _showDeclarationSettingsDialog() async {
+    final prefs = PreferencesService();
+    final medText = await prefs.getMedicalDeclarationText();
+    final discText = await prefs.getDisclaimerDeclarationText();
+    final preamble = await prefs.getLegalPreamble();
+    final clauses = await prefs.getLegalClauses();
+
+    final medCtrl = TextEditingController(text: medText);
+    final discCtrl = TextEditingController(text: discText);
+    final preambleCtrl = TextEditingController(text: preamble);
+    final clauseCtrls = clauses.map((c) => {
+      'number': c['number'] ?? '',
+      'title': TextEditingController(text: c['title'] ?? ''),
+      'body': TextEditingController(text: c['body'] ?? ''),
+    }).toList();
+
+    if (!mounted) return;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          height: MediaQuery.of(context).size.height * 0.9,
+          padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Declaration Form & Clauses Editor',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Customize the official High Altitude Medical, Legal Disclaimer, and all 23 Contract Clauses shown to users upon booking.',
+                style: TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'MEDICAL & HIGH ALTITUDE CLAUSE',
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.blueGrey),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: medCtrl,
+                        maxLines: 4,
+                        decoration: InputDecoration(
+                          labelText: 'Medical Declaration Text',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'LEGAL DISCLAIMER CLAUSE',
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.blueGrey),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: discCtrl,
+                        maxLines: 4,
+                        decoration: InputDecoration(
+                          labelText: 'Disclaimer / Voluntary Declaration Text',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'CONTRACT PREAMBLE',
+                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.blueGrey),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: preambleCtrl,
+                        maxLines: 3,
+                        decoration: InputDecoration(
+                          labelText: 'Legal Terms Preamble',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(),
+                      const SizedBox(height: 8),
+                      Text(
+                        'ALL ${clauseCtrls.length} LEGAL TERMS & CONDITIONS CLAUSES',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFD32F2F)),
+                      ),
+                      const SizedBox(height: 8),
+                      ...clauseCtrls.asMap().entries.map((entry) {
+                        final i = entry.key;
+                        final c = entry.value;
+                        final titleCtrl = c['title'] as TextEditingController;
+                        final bodyCtrl = c['body'] as TextEditingController;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Clause #${i + 1}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.blueGrey)),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: titleCtrl,
+                                decoration: InputDecoration(
+                                  labelText: 'Clause Title',
+                                  isDense: true,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: bodyCtrl,
+                                maxLines: 3,
+                                decoration: InputDecoration(
+                                  labelText: 'Clause Text',
+                                  isDense: true,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 16),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: () {
+                        setModalState(() {
+                          medCtrl.text = PreferencesService.defaultMedicalDeclarationText;
+                          discCtrl.text = PreferencesService.defaultDisclaimerDeclarationText;
+                          preambleCtrl.text = PreferencesService.defaultLegalPreamble;
+                          for (int i = 0; i < clauseCtrls.length && i < PreferencesService.defaultLegalClauses.length; i++) {
+                            (clauseCtrls[i]['title'] as TextEditingController).text = PreferencesService.defaultLegalClauses[i]['title'] ?? '';
+                            (clauseCtrls[i]['body'] as TextEditingController).text = PreferencesService.defaultLegalClauses[i]['body'] ?? '';
+                          }
+                        });
+                      },
+                      child: const Text('RESET DEFAULT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFD32F2F),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: () async {
+                        final newMed = medCtrl.text.trim();
+                        final newDisc = discCtrl.text.trim();
+                        final newPreamble = preambleCtrl.text.trim();
+                        if (newMed.isNotEmpty) await prefs.setMedicalDeclarationText(newMed);
+                        if (newDisc.isNotEmpty) await prefs.setDisclaimerDeclarationText(newDisc);
+                        if (newPreamble.isNotEmpty) await prefs.setLegalPreamble(newPreamble);
+
+                        final updatedClauses = clauseCtrls.map((c) => {
+                          'number': c['number'].toString(),
+                          'title': (c['title'] as TextEditingController).text.trim(),
+                          'body': (c['body'] as TextEditingController).text.trim(),
+                        }).toList();
+                        await prefs.setLegalClauses(updatedClauses);
+
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Declaration text & all 23 clauses updated successfully!'), backgroundColor: Colors.green),
+                          );
+                        }
+                      },
+                      child: const Text(
+                        'SAVE ALL TERMS & CLAUSES',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showPaymentSettingsDialog() async {
+    final prefs = PreferencesService();
+    final upiId = await prefs.getPaymentUpiId();
+    final qrUrl = await prefs.getPaymentQrUrl();
+    final bank = await prefs.getBankTransferDetails();
+
+    final upiCtrl = TextEditingController(text: upiId);
+    final qrCtrl = TextEditingController(text: qrUrl);
+    final holderCtrl = TextEditingController(text: bank['account_holder']);
+    final accCtrl = TextEditingController(text: bank['account_number']);
+    final ifscCtrl = TextEditingController(text: bank['ifsc']);
+    final bankNameCtrl = TextEditingController(text: bank['bank_name']);
+    final branchCtrl = TextEditingController(text: bank['branch']);
+    bool isUploadingQr = false;
+
+    if (!mounted) return;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Payment & Banking Gateway',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'These payment details and QR code will be displayed to all users during the checkout / booking flow.',
+                  style: TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+                const SizedBox(height: 16),
+                const Text('UPI CONFIGURATION', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.blueGrey)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: upiCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Official UPI ID',
+                    hintText: 'e.g. 9756399115@paytm',
+                    prefixIcon: const Icon(Icons.qr_code, color: Colors.blueAccent),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: qrCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Payment QR Code Image URL',
+                          hintText: 'Public URL or upload QR',
+                          prefixIcon: const Icon(Icons.image_outlined),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.teal,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                      ),
+                      onPressed: isUploadingQr ? null : () async {
+                        try {
+                          final result = await FilePicker.platform.pickFiles(
+                            type: FileType.image,
+                            withData: true,
+                          );
+                          if (result == null || result.files.single.bytes == null) return;
+                          
+                          setModalState(() => isUploadingQr = true);
+                          final bytes = result.files.single.bytes!;
+                          final name = result.files.single.name;
+                          final ext = name.split('.').last.toLowerCase();
+                          final fileName = 'payment_qr_${DateTime.now().millisecondsSinceEpoch}.$ext';
+                          
+                          await Supabase.instance.client.storage
+                              .from('payment_proofs')
+                              .uploadBinary(
+                                fileName,
+                                bytes,
+                                fileOptions: FileOptions(contentType: 'image/$ext', upsert: true),
+                              );
+
+                          final publicUrl = Supabase.instance.client.storage
+                              .from('payment_proofs')
+                              .getPublicUrl(fileName);
+
+                          setModalState(() {
+                            qrCtrl.text = publicUrl;
+                            isUploadingQr = false;
+                          });
+                        } catch (e) {
+                          setModalState(() => isUploadingQr = false);
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload QR failed: $e')));
+                        }
+                      },
+                      icon: isUploadingQr ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.upload, size: 16, color: Colors.white),
+                      label: const Text('UPLOAD', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                const Text('NEFT / RTGS / IMPS BANK TRANSFER DETAILS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.blueGrey)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: holderCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Beneficiary / Account Holder Name',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: accCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Account Number',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: ifscCtrl,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: InputDecoration(
+                          labelText: 'IFSC Code',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: bankNameCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Bank Name',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: branchCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Branch Name',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.teal,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () async {
+                      await prefs.setPaymentUpiId(upiCtrl.text.trim());
+                      await prefs.setPaymentQrUrl(qrCtrl.text.trim());
+                      await prefs.setBankTransferDetails(
+                        accountHolder: holderCtrl.text.trim(),
+                        accountNumber: accCtrl.text.trim(),
+                        ifsc: ifscCtrl.text.trim(),
+                        bankName: bankNameCtrl.text.trim(),
+                        branch: branchCtrl.text.trim(),
+                      );
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Payment & Bank details updated successfully!'), backgroundColor: Colors.green),
+                        );
+                      }
+                    },
+                    child: const Text('SAVE PAYMENT CONFIG', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -1,4 +1,4 @@
-package com.trekbooking.trek_booking_app
+package com.creativeblisslabs.trekbooking
 
 import io.flutter.embedding.android.FlutterActivity
 

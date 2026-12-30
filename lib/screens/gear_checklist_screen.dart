@@ -19,11 +19,11 @@ class _GearChecklistScreenState extends State<GearChecklistScreen> {
   bool _isLoading = true;
 
   final List<String> _defaultGear = [
-    'Tripking Shoes',
+    'Trekking Shoes',
     'Rucksack (50L-60L)',
     'Warm Down Jacket',
     'Thermal Innerwear',
-    'Tripking Pants x2',
+    'Trekking Pants x2',
     'Full Sleeve T-Shirts x3',
     'Woolen Socks x3',
     'Gloves (Waterproof)',

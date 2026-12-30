@@ -1,3 +1,7 @@
+-- 0. Fix check constraint on support_inquiries if present in existing database
+ALTER TABLE public.support_inquiries DROP CONSTRAINT IF EXISTS support_inquiries_status_check;
+ALTER TABLE public.support_inquiries ALTER COLUMN status SET DEFAULT 'pending';
+
 -- Enable public/guest submissions to support_inquiries without requiring authentication
 CREATE TABLE IF NOT EXISTS public.support_inquiries (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
