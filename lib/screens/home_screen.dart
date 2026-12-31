@@ -3034,7 +3034,6 @@ Widget _notificationBadge({Color? iconColor}) {
   Widget _buildWebHeader(BuildContext context) {
     if (!kIsWeb) return const SizedBox.shrink();
     final bool isWide = MediaQuery.of(context).size.width > 900;
-    if (!isWide) return const SizedBox.shrink();
 
     final String displayTitle;
     if (_user == null) {
@@ -3050,6 +3049,253 @@ Widget _notificationBadge({Color? iconColor}) {
       } else {
         displayTitle = name.toUpperCase();
       }
+    }
+
+    final role = _userRole.trim().toLowerCase();
+    final isStaffRole =
+        role == 'staff' || role == 'employee' || role == 'guide';
+    final maxIdx = isStaffRole ? 2 : 3;
+    final activeIdx = _selectedIndex.clamp(0, maxIdx);
+
+    final navLinks = <Widget>[
+      if (role == 'admin') ...[
+        _webNavLink(
+          context,
+          'Explore',
+          () => setState(() => _selectedIndex = 0),
+          isActive: activeIdx == 0,
+        ),
+        _webNavLink(
+          context,
+          'Admin Panel',
+          () => setState(() => _selectedIndex = 1),
+          isActive: activeIdx == 1,
+        ),
+        _webNavLink(
+          context,
+          'Chats',
+          () => setState(() => _selectedIndex = 2),
+          isActive: activeIdx == 2,
+        ),
+        _webNavLink(
+          context,
+          'Account',
+          () => setState(() => _selectedIndex = 3),
+          isActive: activeIdx == 3,
+        ),
+      ] else if (isStaffRole) ...[
+        _webNavLink(
+          context,
+          'Dashboard',
+          () => setState(() => _selectedIndex = 0),
+          isActive: activeIdx == 0,
+        ),
+        _webNavLink(
+          context,
+          'Chats',
+          () => setState(() => _selectedIndex = 1),
+          isActive: activeIdx == 1,
+        ),
+        _webNavLink(
+          context,
+          'Account',
+          () => setState(() => _selectedIndex = 2),
+          isActive: activeIdx == 2,
+        ),
+      ] else ...[
+        _webNavLink(
+          context,
+          'Explore',
+          () => setState(() => _selectedIndex = 0),
+          isActive: activeIdx == 0,
+        ),
+        if (_user != null) ...[
+          _webNavLink(
+            context,
+            'Chats',
+            () => setState(() => _selectedIndex = 1),
+            isActive: activeIdx == 1,
+          ),
+          _webNavLink(
+            context,
+            'Dashboard',
+            () => setState(() => _selectedIndex = 2),
+            isActive: activeIdx == 2,
+          ),
+          _webNavLink(
+            context,
+            'Account',
+            () => setState(() => _selectedIndex = 3),
+            isActive: activeIdx == 3,
+          ),
+        ],
+      ],
+    ];
+
+    if (!isWide) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      return Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF18181B) : Colors.white,
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Image.asset(
+                        'assets/images/app_logo.png',
+                        width: 32,
+                        height: 32,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'TREK WITH MUSSAFIRR',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.6,
+                                color: Color(0xFFD32F2F),
+                              ),
+                            ),
+                            if (_user != null)
+                              Text(
+                                displayTitle,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? Colors.white60
+                                      : Colors.black54,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (_user == null)
+                  ElevatedButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (c) => const LoginScreen()),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFD32F2F),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Login',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  )
+                else
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD32F2F).withOpacity(0.08),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFD32F2F).withOpacity(0.15),
+                          ),
+                        ),
+                        child: _notificationBadge(
+                          iconColor: const Color(0xFFD32F2F),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD32F2F).withOpacity(0.08),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFD32F2F).withOpacity(0.15),
+                          ),
+                        ),
+                        child: IconButton(
+                          icon: const Icon(
+                            Icons.logout_rounded,
+                            color: Color(0xFFD32F2F),
+                            size: 20,
+                          ),
+                          tooltip: 'Log Out',
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          padding: EdgeInsets.zero,
+                          onPressed: () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Log Out?'),
+                                content: const Text(
+                                  'Are you sure you want to end your current session?',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: const Text(
+                                      'Log Out',
+                                      style: TextStyle(color: Colors.redAccent),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed == true) {
+                              await Supabase.instance.client.auth.signOut();
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            if (_user != null) ...[
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: navLinks),
+              ),
+            ],
+          ],
+        ),
+      );
     }
 
     return Container(
@@ -3099,87 +3345,7 @@ Widget _notificationBadge({Color? iconColor}) {
           ),
           Row(
             children: [
-              ...() {
-                final role = _userRole.trim().toLowerCase();
-                final isStaffRole =
-                    role == 'staff' || role == 'employee' || role == 'guide';
-                final maxIdx = isStaffRole ? 2 : 3;
-                final activeIdx = _selectedIndex.clamp(0, maxIdx);
-                return <Widget>[
-              if (role == 'admin') ...[
-                _webNavLink(
-                  context,
-                  'Explore',
-                  () => setState(() => _selectedIndex = 0),
-                  isActive: activeIdx == 0,
-                ),
-                _webNavLink(
-                  context,
-                  'Admin Panel',
-                  () => setState(() => _selectedIndex = 1),
-                  isActive: activeIdx == 1,
-                ),
-                _webNavLink(
-                  context,
-                  'Chats',
-                  () => setState(() => _selectedIndex = 2),
-                  isActive: activeIdx == 2,
-                ),
-                _webNavLink(
-                  context,
-                  'Account',
-                  () => setState(() => _selectedIndex = 3),
-                  isActive: activeIdx == 3,
-                ),
-              ] else if (isStaffRole) ...[
-                _webNavLink(
-                  context,
-                  'Dashboard',
-                  () => setState(() => _selectedIndex = 0),
-                  isActive: activeIdx == 0,
-                ),
-                _webNavLink(
-                  context,
-                  'Chats',
-                  () => setState(() => _selectedIndex = 1),
-                  isActive: activeIdx == 1,
-                ),
-                _webNavLink(
-                  context,
-                  'Account',
-                  () => setState(() => _selectedIndex = 2),
-                  isActive: activeIdx == 2,
-                ),
-              ] else ...[
-                _webNavLink(
-                  context,
-                  'Explore',
-                  () => setState(() => _selectedIndex = 0),
-                  isActive: activeIdx == 0,
-                ),
-                if (_user != null) ...[
-                  _webNavLink(
-                    context,
-                    'Chats',
-                    () => setState(() => _selectedIndex = 1),
-                    isActive: activeIdx == 1,
-                  ),
-                  _webNavLink(
-                    context,
-                    'Dashboard',
-                    () => setState(() => _selectedIndex = 2),
-                    isActive: activeIdx == 2,
-                  ),
-                  _webNavLink(
-                    context,
-                    'Account',
-                    () => setState(() => _selectedIndex = 3),
-                    isActive: activeIdx == 3,
-                  ),
-                ],
-              ],
-              ];
-            }(),
+              ...navLinks,
               const SizedBox(width: 20),
               if (_user == null)
                 ElevatedButton(

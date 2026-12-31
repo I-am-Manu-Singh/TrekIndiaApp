@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS public.notifications (
 );
 
 -- Ensure columns exist on existing databases
+ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS body TEXT DEFAULT '';
 ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'general';
 ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS type TEXT DEFAULT 'general';
 ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS is_read BOOLEAN DEFAULT false;
@@ -133,13 +134,20 @@ FOR EACH ROW EXECUTE FUNCTION public.trg_notify_new_review();
 -- Trigger 4: New Booking -> notify user + all admins
 CREATE OR REPLACE FUNCTION public.trg_notify_new_booking()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
+DECLARE
+    v_trip_title TEXT;
+    v_user_name TEXT;
 BEGIN
+    SELECT title INTO v_trip_title FROM public.trips WHERE id = NEW.trip_id LIMIT 1;
+    v_trip_title := COALESCE(v_trip_title, 'your trek');
+
     IF NEW.user_id IS NOT NULL THEN
+        SELECT full_name INTO v_user_name FROM public.profiles WHERE id = NEW.user_id LIMIT 1;
         INSERT INTO public.notifications (user_id, title, body, category, type, is_read, created_at)
         VALUES (
             NEW.user_id,
             'Booking Confirmed',
-            'Your booking for ' || COALESCE(NEW.trip_title, 'your trek') || ' has been received.',
+            'Your booking for ' || v_trip_title || ' has been received.',
             'booking',
             'booking',
             false,
@@ -149,7 +157,7 @@ BEGIN
 
     PERFORM public.notify_all_admins(
         'New Booking Received',
-        COALESCE(NEW.full_name, 'A user') || ' booked ' || COALESCE(NEW.trip_title, 'a trek') || '.',
+        COALESCE(v_user_name, 'A user') || ' booked ' || v_trip_title || '.',
         'admin_booking'
     );
     RETURN NEW;
@@ -164,13 +172,18 @@ FOR EACH ROW EXECUTE FUNCTION public.trg_notify_new_booking();
 -- Trigger 5: Booking Status Updated -> notify user
 CREATE OR REPLACE FUNCTION public.trg_notify_booking_status()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
+DECLARE
+    v_trip_title TEXT;
 BEGIN
     IF NEW.user_id IS NOT NULL AND NEW.status IS DISTINCT FROM OLD.status THEN
+        SELECT title INTO v_trip_title FROM public.trips WHERE id = NEW.trip_id LIMIT 1;
+        v_trip_title := COALESCE(v_trip_title, 'your trek');
+
         INSERT INTO public.notifications (user_id, title, body, category, type, is_read, created_at)
         VALUES (
             NEW.user_id,
             'Booking Status Updated',
-            'Your booking for ' || COALESCE(NEW.trip_title, 'your trek') || ' is now ' || COALESCE(UPPER(NEW.status), 'UPDATED') || '.',
+            'Your booking for ' || v_trip_title || ' is now ' || COALESCE(UPPER(NEW.status), 'UPDATED') || '.',
             'booking',
             'booking',
             false,
