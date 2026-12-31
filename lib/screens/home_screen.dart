@@ -1998,11 +1998,14 @@ Widget _notificationBadge({Color? iconColor}) {
                 .stream(primaryKey: ['id'])
                 .order('created_at', ascending: false),
             builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _buildEmptyState();
+              }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
 
-              final items = snapshot.data!;
+              final items = snapshot.data ?? const <Map<String, dynamic>>[];
               if (items.isEmpty) return _buildEmptyState();
 
               return ListView.builder(
@@ -2742,7 +2745,7 @@ Widget _notificationBadge({Color? iconColor}) {
                             return const Center(child: Text('No users found.'));
                           }
 
-                          final users = snapshot.data!;
+                          final users = snapshot.data ?? const [];
                           return ListView.builder(
                             controller: scrollController,
                             itemCount: users.length,
