@@ -36,6 +36,21 @@ class DatabaseService {
     }
   }
 
+  static const String _cardColumns =
+      'id,title,location,category,duration,base_price,discount_percent,'
+      'difficulty,altitude,rating,image_url,images,best_months,state,district,'
+      'package_type,total_distance,slot_capacity,gst_percent,reward_points';
+
+  Future<List<Trip>> fetchTripCards({bool forceRefresh = false}) async {
+    try {
+      final response = await _client.from('trips').select(_cardColumns);
+      return (response as List).map((e) => Trip.fromJson(e)).toList();
+    } catch (e) {
+      debugPrint('Error fetching trip cards: $e');
+      return _cachedTrips;
+    }
+  }
+
   Future<List<Trip>> _fetchTripsFromServer() async {
     try {
       final response = await _client.from('trips').select('*, trip_packages(*), pickup_options(*)');
