@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/whatsapp_service.dart';
 import '../services/invoice_service.dart';
 import '../models/trip.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../widgets/trek_network_image.dart';
 import 'package:animate_do/animate_do.dart';
