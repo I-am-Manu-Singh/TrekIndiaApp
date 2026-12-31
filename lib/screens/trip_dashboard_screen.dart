@@ -176,10 +176,12 @@ class _TripDashboardScreenState extends State<TripDashboardScreen> {
   builder: (context, constraints) {
     int columns;
 
-    if (constraints.maxWidth >= 1200) {
+    if (constraints.maxWidth >= 1400) {
+      columns = 6;
+    } else if (constraints.maxWidth >= 1100) {
+      columns = 5;
+    } else if (constraints.maxWidth >= 800) {
       columns = 4;
-    } else if (constraints.maxWidth >= 500) {
-      columns = 3;
     } else {
       columns = 3;
     }
@@ -190,7 +192,7 @@ class _TripDashboardScreenState extends State<TripDashboardScreen> {
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 14,
       crossAxisSpacing: 14,
-      childAspectRatio: kIsWeb ? 1.2 : 0.95,
+      childAspectRatio: kIsWeb ? 1.15 : 0.95,
       children: [
                             _hubItem(
                               Icons.auto_stories_outlined,

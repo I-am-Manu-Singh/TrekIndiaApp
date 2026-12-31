@@ -139,7 +139,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               const SizedBox(height: 16),
           LayoutBuilder(
   builder: (context, constraints) {
-    final columns = constraints.maxWidth > 1100 ? 4 : 2;
+    final columns = constraints.maxWidth >= 1100
+        ? 4
+        : (constraints.maxWidth >= 700 ? 3 : 2);
 
     return GridView.count(
       crossAxisCount: columns,
@@ -147,7 +149,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 15,
       crossAxisSpacing: 15,
-      childAspectRatio: 1.4,
+      childAspectRatio: constraints.maxWidth >= 1100 ? 1.8 : 1.4,
       children: [
         _overviewCard(
           'BOOKINGS',
@@ -420,18 +422,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         context,
         MaterialPageRoute(
           builder: (c) => const AdminBookingsScreen(),
-        ),
-      ),
-    ),
-    _dashboardCard(
-      'Rentals',
-      Icons.inventory_2_outlined,
-      const Color(0xFFFFEBEE),
-      Colors.red,
-      () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (c) => const AdminRentalTrackingScreen(),
         ),
       ),
     ),

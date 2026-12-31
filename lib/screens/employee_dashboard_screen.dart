@@ -558,11 +558,11 @@ class _EmployeeDashboardScreenState extends State<EmployeeDashboardScreen> {
     int columns;
 
     if (constraints.maxWidth >= 1400) {
-      columns = 5;
+      columns = 6;
     } else if (constraints.maxWidth >= 1100) {
-      columns = 4;
+      columns = 5;
     } else if (constraints.maxWidth >= 700) {
-      columns = 3;
+      columns = 4;
     } else {
       columns = 2;
     }
