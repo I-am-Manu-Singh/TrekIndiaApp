@@ -42,7 +42,11 @@ import 'screens/employee_tasks_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseService.initialize();
-  await NotificationService.initialize();
+  try {
+    await NotificationService.initialize();
+  } catch (e) {
+    debugPrint('Notification init error: $e');
+  }
 
   final isDark = await PreferencesService().getTheme();
   themeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
