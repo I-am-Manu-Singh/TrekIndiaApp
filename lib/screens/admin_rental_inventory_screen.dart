@@ -99,11 +99,16 @@ class _AdminRentalInventoryScreenState extends State<AdminRentalInventoryScreen>
           title: const Text('GEAR & LOGISTICS HUB', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Colors.white, letterSpacing: 2)),
           backgroundColor: Colors.black,
           bottom: const TabBar(
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
+            indicatorColor: Colors.white,
+            indicatorWeight: 3,
             tabs: [
               Tab(text: 'INVENTORY'),
               Tab(text: 'ACTIVE RENTALS'),
             ],
             labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 1),
+            unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 10, letterSpacing: 1),
           ),
         ),
         body: _isLoading 

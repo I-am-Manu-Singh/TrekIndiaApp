@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:animate_do/animate_do.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/database_service.dart';
 
 class AdminSupportInquiriesScreen extends StatefulWidget {
@@ -26,8 +26,60 @@ class _AdminSupportInquiriesScreenState extends State<AdminSupportInquiriesScree
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final iRes = await _client.from('support_inquiries').select('*, profiles(id, full_name, avatar_url, role)').order('created_at', ascending: false);
-      final cRes = await _client.from('complaints').select('*, profiles(id, full_name, avatar_url, role)').order('created_at', ascending: false);
+      // Load inquiries without requiring a foreign-key join to profiles so
+      // guest submissions and schemas without an explicit FK always display.
+      final rawInquiries = await _client
+          .from('support_inquiries')
+          .select('*')
+          .order('created_at', ascending: false);
+      final iRes = List<Map<String, dynamic>>.from(rawInquiries);
+
+      final userIds = iRes
+          .map((e) => e['user_id']?.toString())
+          .whereType<String>()
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+
+      Map<String, Map<String, dynamic>> profileMap = {};
+      if (userIds.isNotEmpty) {
+        try {
+          final pRes = await _client
+              .from('profiles')
+              .select('id, full_name, avatar_url, role, phone, email')
+              .inFilter('id', userIds);
+          for (final p in (pRes as List)) {
+            final pid = p['id']?.toString();
+            if (pid != null) {
+              profileMap[pid] = Map<String, dynamic>.from(p);
+            }
+          }
+        } catch (e) {
+          debugPrint('Profile enrichment skipped: $e');
+        }
+      }
+
+      for (final row in iRes) {
+        final uid = row['user_id']?.toString();
+        if (uid != null && profileMap.containsKey(uid)) {
+          row['profiles'] = profileMap[uid];
+        }
+      }
+
+      List<dynamic> cRes = [];
+      try {
+        cRes = await _client
+            .from('complaints')
+            .select('*, profiles(id, full_name, avatar_url, role)')
+            .order('created_at', ascending: false);
+      } catch (e) {
+        debugPrint('Complaints fallback load: $e');
+        cRes = await _client
+            .from('complaints')
+            .select('*')
+            .order('created_at', ascending: false);
+      }
+
       if (mounted) {
         setState(() {
           _inquiries = iRes;
@@ -44,7 +96,7 @@ class _AdminSupportInquiriesScreenState extends State<AdminSupportInquiriesScree
             content: Text('UNABLE TO SYNC SUPPORT DATA: $e'),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
-          )
+          ),
         );
       }
     }
@@ -61,14 +113,19 @@ class _AdminSupportInquiriesScreenState extends State<AdminSupportInquiriesScree
           backgroundColor: const Color(0xFFD32F2F),
           elevation: 0,
           actions: [
-            IconButton(icon: const Icon(Icons.refresh, color: Colors.blueAccent), onPressed: _loadData),
+            IconButton(icon: const Icon(Icons.refresh, color: Colors.white), onPressed: _loadData),
           ],
           bottom: const TabBar(
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
+            indicatorColor: Colors.white,
+            indicatorWeight: 3,
             tabs: [
               Tab(text: 'ENQUIRIES'),
               Tab(text: 'COMPLAINTS'),
             ],
-            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 1, color: Colors.blueAccent),
+            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 1),
+            unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 10, letterSpacing: 1),
           ),
         ),
         body: _isLoading 
@@ -84,19 +141,67 @@ class _AdminSupportInquiriesScreenState extends State<AdminSupportInquiriesScree
   }
 
   Widget _buildInquiryView() {
+    final pendingList = _inquiries
+        .where((i) => i['status']?.toString().toLowerCase() != 'resolved')
+        .toList();
+    final resolvedList = _inquiries
+        .where((i) => i['status']?.toString().toLowerCase() == 'resolved')
+        .toList();
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 900),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            _buildEnquiryAnalytics(),
-            const SizedBox(height: 32),
-            const Text('TECHNICAL INQUIRIES', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2)),
-            const SizedBox(height: 16),
-            if (_inquiries.isEmpty) _emptyState('NO ACTIVE ENQUIRIES')
-            else ..._inquiries.map((q) => _buildEnquiryCard(q)).toList(),
-          ],
+        child: RefreshIndicator(
+          onRefresh: _loadData,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              _buildEnquiryAnalytics(),
+              const SizedBox(height: 28),
+              if (pendingList.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.orange.withOpacity(0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.priority_high_rounded, color: Colors.orange, size: 18),
+                      const SizedBox(width: 8),
+                      Text(
+                        'PENDING ENQUIRY REQUESTS (${pendingList.length}) — ACTION REQUIRED',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.orange,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ...pendingList.map((q) => _buildEnquiryCard(q)),
+                const SizedBox(height: 24),
+              ],
+              if (resolvedList.isNotEmpty) ...[
+                Text(
+                  'RESOLVED ENQUIRIES (${resolvedList.length})',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ...resolvedList.map((q) => _buildEnquiryCard(q)),
+              ],
+              if (_inquiries.isEmpty) _emptyState('NO ACTIVE ENQUIRIES'),
+            ],
+          ),
         ),
       ),
     );
@@ -192,64 +297,282 @@ class _AdminSupportInquiriesScreenState extends State<AdminSupportInquiriesScree
     );
   }
 
-  Widget _buildEnquiryCard(dynamic q) {
+  Map<String, String> _parseEnquiryDetails(dynamic q) {
     final profile = q['profiles'];
+    final rawMsg = (q['message'] ?? '').toString();
+    String body = rawMsg;
+    String name = (q['contact_name'] ?? '').toString().trim();
+    String phone = (q['contact_phone'] ?? '').toString().trim();
+    String email = (q['contact_email'] ?? '').toString().trim();
+    String enquiryType = (q['enquiry_type'] ?? '').toString().trim();
+
+    final subject = (q['subject'] ?? '').toString();
+    final typeMatch = RegExp(r'^\[([^\]]+)\]').firstMatch(subject);
+    if (enquiryType.isEmpty && typeMatch != null) {
+      enquiryType = typeMatch.group(1)?.trim() ?? '';
+    }
+
+    if (rawMsg.contains('Contact Details:')) {
+      final parts = rawMsg.split('Contact Details:');
+      body = parts.first.trim();
+      final details = parts.sublist(1).join('Contact Details:');
+      for (final line in details.split('\n')) {
+        final trimmed = line.trim();
+        if (name.isEmpty && trimmed.toLowerCase().startsWith('name:')) {
+          name = trimmed.substring(5).trim();
+        } else if (phone.isEmpty && trimmed.toLowerCase().startsWith('phone:')) {
+          phone = trimmed.substring(6).trim();
+        } else if (email.isEmpty && trimmed.toLowerCase().startsWith('email:')) {
+          email = trimmed.substring(6).trim();
+        }
+      }
+    }
+
+    if (name.isEmpty) name = (profile?['full_name'] ?? '').toString().trim();
+    if (name.isEmpty) name = 'Guest Explorer';
+    if (phone.isEmpty) phone = (profile?['phone'] ?? '').toString().trim();
+    if (email.isEmpty) email = (profile?['email'] ?? '').toString().trim();
+
+    return {
+      'name': name,
+      'phone': phone,
+      'email': email,
+      'type': enquiryType,
+      'body': body,
+    };
+  }
+
+  Future<void> _launchAction(String url) async {
+    try {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open link: $e')),
+        );
+      }
+    }
+  }
+
+  String _normalizeWhatsappPhone(String raw) {
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length == 10) return '91$digits';
+    return digits;
+  }
+
+  Widget _buildEnquiryCard(dynamic q) {
     final bool isResolved = q['status']?.toString().toLowerCase() == 'resolved';
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final String displayName = profile?['full_name'] ?? 'Guest Explorer / Lead';
+    final info = _parseEnquiryDetails(q);
+    final displayName = info['name']!;
+    final phone = info['phone']!;
+    final email = info['email']!;
+    final enquiryType = info['type']!;
+    final bodyText = info['body']!;
     final String initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'G';
+    final subject = (q['subject'] ?? 'ENQUIRY').toString();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(24),
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade100),
+        color: isResolved
+            ? Theme.of(context).cardColor
+            : (isDark ? const Color(0xFF231D15) : const Color(0xFFFFFAF2)),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isResolved
+              ? (isDark ? Colors.white10 : Colors.grey.shade200)
+              : Colors.orange.withOpacity(0.6),
+          width: isResolved ? 1 : 1.5,
+        ),
+        boxShadow: isResolved
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.orange.withOpacity(0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              CircleAvatar(backgroundColor: Colors.blue.withOpacity(0.2), child: Text(initial, style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold))),
+              CircleAvatar(
+                backgroundColor: (isResolved ? Colors.blue : Colors.orange).withOpacity(0.18),
+                child: Text(
+                  initial,
+                  style: TextStyle(
+                    color: isResolved ? Colors.blue : Colors.orange.shade800,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(displayName, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: isDark ? Colors.white : Colors.black87)),
                     Text(
-                      q['created_at'] != null 
-                        ? DateFormat('MMM dd, yyyy • hh:mm a').format(DateTime.parse(q['created_at'])) 
-                        : 'Recent', 
+                      displayName,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                    ),
+                    Text(
+                      q['created_at'] != null
+                          ? DateFormat('MMM dd, yyyy • hh:mm a').format(DateTime.parse(q['created_at']))
+                          : 'Recent',
                       style: const TextStyle(fontSize: 10, color: Colors.grey),
                     ),
                   ],
                 ),
               ),
+              if (enquiryType.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  margin: const EdgeInsets.only(right: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD32F2F).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    enquiryType.toUpperCase(),
+                    style: const TextStyle(
+                      color: Color(0xFFD32F2F),
+                      fontSize: 8,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
               _statusBadge(isResolved),
             ],
           ),
-          const SizedBox(height: 16),
-          Text(q['subject'] ?? 'INQUIRY', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: isDark ? Colors.white : Colors.black87)),
-          const SizedBox(height: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 120),
-            child: SingleChildScrollView(
-              child: Text(q['message'] ?? '', style: TextStyle(fontSize: 13, color: isDark ? Colors.white70 : Colors.black87)),
+          const SizedBox(height: 14),
+          Text(
+            subject,
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: 15,
+              color: isDark ? Colors.white : Colors.black87,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 140),
+            child: SingleChildScrollView(
+              child: Text(
+                bodyText,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.45,
+                  color: isDark ? Colors.white70 : Colors.black87,
+                ),
+              ),
+            ),
+          ),
+          if (phone.isNotEmpty || email.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.black26 : Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: isDark ? Colors.white12 : Colors.grey.shade200),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'USER CONTACT DETAILS',
+                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.grey, letterSpacing: 1),
+                  ),
+                  const SizedBox(height: 6),
+                  if (phone.isNotEmpty)
+                    Row(
+                      children: [
+                        const Icon(Icons.phone_outlined, size: 14, color: Colors.green),
+                        const SizedBox(width: 6),
+                        SelectableText(phone, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  if (phone.isNotEmpty && email.isNotEmpty) const SizedBox(height: 4),
+                  if (email.isNotEmpty)
+                    Row(
+                      children: [
+                        const Icon(Icons.email_outlined, size: 14, color: Colors.blueAccent),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: SelectableText(email, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (phone.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => _launchAction('tel:$phone'),
+                    icon: const Icon(Icons.call, size: 15, color: Colors.green),
+                    label: const Text('Call', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green)),
+                    style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.green)),
+                  ),
+                if (phone.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final waPhone = _normalizeWhatsappPhone(phone);
+                      final msg = Uri.encodeComponent(
+                        'Hi $displayName, this is Trek With Mussafirr regarding your enquiry: "$subject".',
+                      );
+                      _launchAction('https://wa.me/$waPhone?text=$msg');
+                    },
+                    icon: const Icon(Icons.chat, size: 15, color: Color(0xFF25D366)),
+                    label: const Text('WhatsApp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF25D366))),
+                    style: OutlinedButton.styleFrom(side: const BorderSide(color: Color(0xFF25D366))),
+                  ),
+                if (email.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final mailSubject = Uri.encodeComponent('Re: $subject - Trek With Mussafirr');
+                      final mailBody = Uri.encodeComponent(
+                        'Hi $displayName,\n\nThank you for reaching out to Trek With Mussafirr regarding "$subject".\n\n',
+                      );
+                      _launchAction('mailto:$email?subject=$mailSubject&body=$mailBody');
+                    },
+                    icon: const Icon(Icons.email, size: 15, color: Colors.blueAccent),
+                    label: const Text('Email', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blueAccent)),
+                    style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.blueAccent)),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
           if (isResolved)
             _replyBox(q['admin_reply'] ?? 'Resolved.')
           else
             SizedBox(
-              width: double.infinity, height: 45,
-              child: ElevatedButton(
+              width: double.infinity,
+              height: 45,
+              child: ElevatedButton.icon(
                 onPressed: () => _resolveEnquiry(q),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                child: const Text('ADD RESPONSE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white)),
+                icon: const Icon(Icons.reply, size: 16, color: Colors.white),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFD32F2F),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                label: const Text('RESPOND & MARK RESOLVED', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white)),
               ),
             ),
         ],
@@ -349,6 +672,11 @@ class _AdminSupportInquiriesScreenState extends State<AdminSupportInquiriesScree
 
   void _resolveEnquiry(dynamic q) {
     final ctrl = TextEditingController();
+    final info = _parseEnquiryDetails(q);
+    final email = info['email']!;
+    final displayName = info['name']!;
+    final subject = (q['subject'] ?? 'ENQUIRY').toString();
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -360,29 +688,50 @@ class _AdminSupportInquiriesScreenState extends State<AdminSupportInquiriesScree
            decoration: BoxDecoration(color: isDark ? const Color(0xFF18181B) : Colors.white, borderRadius: const BorderRadius.vertical(top: Radius.circular(30))),
            child: Column(
              mainAxisSize: MainAxisSize.min,
+             crossAxisAlignment: CrossAxisAlignment.start,
              children: [
-                const Text('ADD RESPONSE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-                const SizedBox(height: 20),
+                const Center(child: Text('RESPOND TO ENQUIRY', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5))),
+                const SizedBox(height: 8),
+                Text('To: $displayName${email.isNotEmpty ? ' ($email)' : ''}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(height: 16),
                 TextField(controller: ctrl, maxLines: 4, decoration: const InputDecoration(hintText: 'Enter formal response...', border: OutlineInputBorder())),
-                const SizedBox(height: 20),
-                SizedBox(width: double.infinity, height: 50, child: ElevatedButton(
+                const SizedBox(height: 16),
+                SizedBox(width: double.infinity, height: 48, child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD32F2F)),
                   onPressed: () async {
-                    await _client.from('support_inquiries').update({'admin_reply': ctrl.text, 'status': 'Resolved'}).eq('id', q['id']);
-                    
-                    final db = DatabaseService();
-                    await db.createNotification(
-                      userId: q['user_id'],
-                      title: 'Support Response Received',
-                      body: 'An admin has replied to your inquiry: "${q['subject']}"',
-                      category: 'support',
-                    );
+                    final replyText = ctrl.text.trim();
+                    if (replyText.isEmpty) return;
+                    await _client.from('support_inquiries').update({'admin_reply': replyText, 'status': 'resolved'}).eq('id', q['id']);
 
-                    Navigator.pop(ctx);
-                    _loadData();
+                    final uid = q['user_id']?.toString();
+                    if (uid != null && uid.isNotEmpty) {
+                      try {
+                        await DatabaseService().createNotification(
+                          userId: uid,
+                          title: 'Support Response Received',
+                          body: 'An admin has replied to your inquiry: "$subject"',
+                          category: 'support',
+                        );
+                      } catch (e) {
+                        debugPrint('Enquiry notification error: $e');
+                      }
+                    }
+
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    await _loadData();
+
+                    if (email.isNotEmpty) {
+                      final mailSubject = Uri.encodeComponent('Re: $subject - Trek With Mussafirr');
+                      final mailBody = Uri.encodeComponent('Hi $displayName,\n\n$replyText\n\nBest regards,\nTrek With Mussafirr');
+                      await _launchAction('mailto:$email?subject=$mailSubject&body=$mailBody');
+                    }
                   },
-                  child: const Text('SEND RESPONSE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                  child: Text(
+                    email.isNotEmpty ? 'SAVE RESPONSE & EMAIL USER' : 'SAVE RESPONSE',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
                 )),
-                const SizedBox(height: 30),
+                const SizedBox(height: 28),
              ],
            ),
          );

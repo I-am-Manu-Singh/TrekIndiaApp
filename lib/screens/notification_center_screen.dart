@@ -31,10 +31,42 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
   Future<void> _loadNotifications() async {
     setState(() => _isLoading = true);
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      if (mounted) {
+        setState(() {
+          _notifications = [];
+          _isLoading = false;
+        });
+      }
+      return;
+    }
 
     try {
-      final res = await _client.from('notifications').select().eq('user_id', user.id).order('created_at', ascending: false).limit(50);
+      String role = widget.role.trim().toLowerCase();
+      try {
+        final profile = await _client
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .maybeSingle();
+        if (profile != null && profile['role'] != null) {
+          role = profile['role'].toString().trim().toLowerCase();
+        }
+      } catch (_) {}
+
+      final res = role == 'admin'
+          ? await _client
+              .from('notifications')
+              .select()
+              .order('created_at', ascending: false)
+              .limit(100)
+          : await _client
+              .from('notifications')
+              .select()
+              .or('user_id.eq.${user.id},category.eq.announcement,type.eq.announcement')
+              .order('created_at', ascending: false)
+              .limit(50);
+
       final List<_AppNotification> items = [];
       for (var n in res) {
         items.add(_AppNotification(

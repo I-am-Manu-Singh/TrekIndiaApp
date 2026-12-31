@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Displays a trek image from [primaryUrl] (typically Supabase Storage) and
@@ -54,12 +55,19 @@ class _TrekNetworkImageState extends State<TrekNetworkImage> {
     }
   }
 
+  static bool _isKnownWebBlockedUrl(String url) {
+    if (!kIsWeb) return false;
+    final lower = url.toLowerCase();
+    return lower.contains('lookaside.fbsbx.com') ||
+        lower.contains('lookaside.instagram.com');
+  }
+
   void _buildCandidates() {
     final seen = <String>{};
     final list = <String>[];
     for (final raw in [widget.primaryUrl, ...widget.fallbackUrls]) {
       final url = raw.trim();
-      if (url.isNotEmpty && seen.add(url)) {
+      if (url.isNotEmpty && !_isKnownWebBlockedUrl(url) && seen.add(url)) {
         list.add(url);
       }
     }

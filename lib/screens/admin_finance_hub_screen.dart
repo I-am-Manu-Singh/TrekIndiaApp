@@ -261,7 +261,7 @@ class _AdminFinanceHubScreenState extends State<AdminFinanceHubScreen> with Sing
           isScrollable: true,
           indicatorColor: Colors.blueAccent,
           labelColor: Colors.white,
-          unselectedLabelColor: Colors.white38,
+          unselectedLabelColor: Colors.white70,
           labelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1),
           tabs: const [
             Tab(text: 'OVERVIEW'),

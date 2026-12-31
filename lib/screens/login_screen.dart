@@ -154,7 +154,9 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await Supabase.instance.client.auth.resetPasswordForEmail(
         _emailController.text.trim(),
-        redirectTo: 'io.supabase.trekbooking://login-callback/',
+        redirectTo: kIsWeb
+            ? '${Uri.base.origin}${Uri.base.path}'
+            : 'io.supabase.trekbooking://login-callback/',
       );
       if (mounted) {
         setState(() => _currentStatus = AuthFlowStatus.login);

@@ -3096,74 +3096,87 @@ Widget _notificationBadge({Color? iconColor}) {
           ),
           Row(
             children: [
-              if (_userRole == 'admin') ...[
+              ...() {
+                final role = _userRole.trim().toLowerCase();
+                final isStaffRole =
+                    role == 'staff' || role == 'employee' || role == 'guide';
+                final maxIdx = isStaffRole ? 2 : 3;
+                final activeIdx = _selectedIndex.clamp(0, maxIdx);
+                return <Widget>[
+              if (role == 'admin') ...[
+                _webNavLink(
+                  context,
+                  'Explore',
+                  () => setState(() => _selectedIndex = 0),
+                  isActive: activeIdx == 0,
+                ),
                 _webNavLink(
                   context,
                   'Admin Panel',
-                  () => setState(() => _selectedIndex = 0),
-                  isActive: _selectedIndex == 0,
+                  () => setState(() => _selectedIndex = 1),
+                  isActive: activeIdx == 1,
                 ),
                 _webNavLink(
                   context,
                   'Chats',
-                  () => setState(() => _selectedIndex = 1),
-                  isActive: _selectedIndex == 1,
+                  () => setState(() => _selectedIndex = 2),
+                  isActive: activeIdx == 2,
                 ),
                 _webNavLink(
                   context,
                   'Account',
-                  () => setState(() => _selectedIndex = 2),
-                  isActive: _selectedIndex == 2,
+                  () => setState(() => _selectedIndex = 3),
+                  isActive: activeIdx == 3,
                 ),
-              ] else if (_userRole == 'staff' ||
-                  _userRole == 'employee' ||
-                  _userRole == 'guide') ...[
+              ] else if (isStaffRole) ...[
                 _webNavLink(
                   context,
                   'Dashboard',
                   () => setState(() => _selectedIndex = 0),
-                  isActive: _selectedIndex == 0,
+                  isActive: activeIdx == 0,
                 ),
                 _webNavLink(
                   context,
                   'Chats',
                   () => setState(() => _selectedIndex = 1),
-                  isActive: _selectedIndex == 1,
+                  isActive: activeIdx == 1,
                 ),
                 _webNavLink(
                   context,
                   'Account',
                   () => setState(() => _selectedIndex = 2),
-                  isActive: _selectedIndex == 2,
+                  isActive: activeIdx == 2,
                 ),
               ] else ...[
                 _webNavLink(
                   context,
                   'Explore',
                   () => setState(() => _selectedIndex = 0),
-                  isActive: _selectedIndex == 0,
+                  isActive: activeIdx == 0,
                 ),
                 if (_user != null) ...[
                   _webNavLink(
                     context,
                     'Chats',
                     () => setState(() => _selectedIndex = 1),
-                    isActive: _selectedIndex == 1,
+                    isActive: activeIdx == 1,
                   ),
                   _webNavLink(
                     context,
                     'Dashboard',
                     () => setState(() => _selectedIndex = 2),
-                    isActive: _selectedIndex == 2,
+                    isActive: activeIdx == 2,
                   ),
                   _webNavLink(
                     context,
                     'Account',
                     () => setState(() => _selectedIndex = 3),
-                    isActive: _selectedIndex == 3,
+                    isActive: activeIdx == 3,
                   ),
                 ],
               ],
+              ];
+            }(),
               const SizedBox(width: 20),
               if (_user == null)
                 ElevatedButton(

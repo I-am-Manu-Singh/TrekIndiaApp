@@ -8,11 +8,21 @@ CREATE TABLE IF NOT EXISTS public.support_inquiries (
     user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
     subject TEXT NOT NULL,
     message TEXT NOT NULL,
+    contact_name TEXT,
+    contact_phone TEXT,
+    contact_email TEXT,
+    enquiry_type TEXT,
     status TEXT DEFAULT 'pending',
     admin_reply TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Ensure structured contact columns exist on existing databases
+ALTER TABLE public.support_inquiries ADD COLUMN IF NOT EXISTS contact_name TEXT;
+ALTER TABLE public.support_inquiries ADD COLUMN IF NOT EXISTS contact_phone TEXT;
+ALTER TABLE public.support_inquiries ADD COLUMN IF NOT EXISTS contact_email TEXT;
+ALTER TABLE public.support_inquiries ADD COLUMN IF NOT EXISTS enquiry_type TEXT;
 
 -- Enable RLS
 ALTER TABLE public.support_inquiries ENABLE ROW LEVEL SECURITY;
@@ -43,6 +53,9 @@ USING (
     EXISTS (
         SELECT 1 FROM public.profiles 
         WHERE profiles.id = auth.uid() 
-        AND profiles.role IN ('admin', 'staff', 'employee')
+        AND LOWER(TRIM(profiles.role)) IN ('admin', 'staff', 'employee')
     )
 );
+
+-- Force PostgREST schema reload
+NOTIFY pgrst, 'reload schema';
