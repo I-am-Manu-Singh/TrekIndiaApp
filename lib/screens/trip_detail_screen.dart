@@ -1100,7 +1100,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
 
   Future<void> _exportItineraryImage() async {
     try {
-      final image = await _screenshotController.captureFromWidget(
+      final image = await _screenshotController.captureFromLongWidget(
         Material(
           child: Container(
             color: Colors.white,
@@ -1390,6 +1390,28 @@ class _TripDetailScreenState extends State<TripDetailScreen>
           ),
         ),
       );
+
+      if (kIsWeb) {
+        await Share.shareXFiles(
+          [
+            XFile.fromData(
+              image,
+              mimeType: 'image/png',
+              name: '${currentTrip.id}_itinerary.png',
+            ),
+          ],
+          text: 'Check out my itinerary for ${currentTrip.title}!',
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Itinerary image downloaded!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+        return;
+      }
 
       final directory = await getApplicationDocumentsDirectory();
       final imagePath = await File(
