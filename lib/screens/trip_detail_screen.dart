@@ -1103,10 +1103,13 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     try {
       final image = await _screenshotController.captureFromLongWidget(
         Material(
-          child: Container(
-            color: Colors.white,
-            padding: const EdgeInsets.all(32),
-            child: Column(
+          color: Colors.white,
+          child: SizedBox(
+            width: 600,
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.all(32),
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1388,8 +1391,10 @@ class _TripDetailScreenState extends State<TripDetailScreen>
                 ),
               ],
             ),
+            ),
           ),
         ),
+        constraints: const BoxConstraints(maxWidth: 600),
       );
 
       if (kIsWeb) {
