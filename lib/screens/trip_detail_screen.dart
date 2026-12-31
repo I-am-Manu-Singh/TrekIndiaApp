@@ -476,6 +476,11 @@ class _TripDetailScreenState extends State<TripDetailScreen>
       url = 'https://www.google.com/maps/search/?api=1&query=$query';
     }
 
+    if (kIsWeb) {
+      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      return;
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -577,7 +582,15 @@ class _TripDetailScreenState extends State<TripDetailScreen>
 
   Future<void> _exportItineraryPdf() async {
     try {
-      final pdf = pw.Document();
+      pw.ThemeData? pdfTheme;
+      try {
+        final regularFont = await PdfGoogleFonts.notoSansRegular();
+        final boldFont = await PdfGoogleFonts.notoSansBold();
+        pdfTheme = pw.ThemeData.withFont(base: regularFont, bold: boldFont);
+      } catch (e) {
+        debugPrint('PDF font fallback to default: $e');
+      }
+      final pdf = pw.Document(theme: pdfTheme);
       pw.MemoryImage? logoImage;
       try {
         final logoData = await rootBundle.load('assets/images/app_logo.png');
@@ -1101,6 +1114,11 @@ class _TripDetailScreenState extends State<TripDetailScreen>
 
   Future<void> _exportItineraryImage() async {
     try {
+      Uint8List? logoBytes;
+      try {
+        final logoData = await rootBundle.load('assets/images/app_logo.png');
+        logoBytes = logoData.buffer.asUint8List();
+      } catch (_) {}
       final image = await _screenshotController.captureFromLongWidget(
         Material(
           color: Colors.white,
@@ -1118,7 +1136,10 @@ class _TripDetailScreenState extends State<TripDetailScreen>
                   children: [
                     Row(
                       children: [
-                        Image.asset('assets/images/app_logo.png', width: 36, height: 36),
+                        if (logoBytes != null)
+                          Image.memory(logoBytes, width: 36, height: 36)
+                        else
+                          Image.asset('assets/images/app_logo.png', width: 36, height: 36),
                         const SizedBox(width: 10),
                         const Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

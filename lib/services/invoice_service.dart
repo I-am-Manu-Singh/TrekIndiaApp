@@ -6,6 +6,16 @@ import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
 
 class InvoiceService {
+  static Future<pw.ThemeData?> _loadPdfTheme() async {
+    try {
+      final regularFont = await PdfGoogleFonts.notoSansRegular();
+      final boldFont = await PdfGoogleFonts.notoSansBold();
+      return pw.ThemeData.withFont(base: regularFont, bold: boldFont);
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> generateAndDownloadInvoice({
     required String bookingId,
     required String tripName,
@@ -22,7 +32,7 @@ class InvoiceService {
     List<dynamic> travelers = const [],
     String? email,
   }) async {
-    final pdf = pw.Document();
+    final pdf = pw.Document(theme: await _loadPdfTheme());
 
     pw.MemoryImage? logoImage;
     try {
@@ -228,7 +238,7 @@ class InvoiceService {
     required double price,
     String? email,
   }) async {
-    final pdf = pw.Document();
+    final pdf = pw.Document(theme: await _loadPdfTheme());
     pw.MemoryImage? logoImage;
     try {
       final logoData = await rootBundle.load('assets/images/app_logo.png');
@@ -373,7 +383,7 @@ class InvoiceService {
     required String reason,
     String? email,
   }) async {
-    final pdf = pw.Document();
+    final pdf = pw.Document(theme: await _loadPdfTheme());
     pw.MemoryImage? logoImage;
     try {
       final logoData = await rootBundle.load('assets/images/app_logo.png');
@@ -516,7 +526,7 @@ class InvoiceService {
     required DateTime date,
     Uint8List? signatureImageBytes,
   }) async {
-    final pdf = pw.Document();
+    final pdf = pw.Document(theme: await _loadPdfTheme());
 
     // Load App Logo if available
     pw.MemoryImage? logoImage;
