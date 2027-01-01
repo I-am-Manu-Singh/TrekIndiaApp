@@ -124,30 +124,33 @@ class _TripDashboardScreenState extends State<TripDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-   return Scaffold(
+    final isWebDesktop = kIsWeb && MediaQuery.of(context).size.width > 900;
+    return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text(
-          'MY DASHBOARD',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 12,
-            color: Colors.white,
-            letterSpacing: 1.5,
-          ),
-        ),
-        backgroundColor: const Color(0xFFD32F2F),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.support_agent, color: Colors.white),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (c) => const AIGuideScreen()),
+      appBar: isWebDesktop
+          ? null
+          : AppBar(
+              title: const Text(
+                'MY DASHBOARD',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12,
+                  color: Colors.white,
+                  letterSpacing: 1.5,
+                ),
+              ),
+              backgroundColor: const Color(0xFFD32F2F),
+              centerTitle: true,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.support_agent, color: Colors.white),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (c) => const AIGuideScreen()),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
       floatingActionButton: _role == 'admin' ? Padding(
         padding: const EdgeInsets.only(bottom: 20),
         child: FloatingActionButton.extended(

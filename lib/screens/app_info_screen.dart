@@ -121,7 +121,7 @@ class AppInfoScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _socialBtn(FontAwesomeIcons.instagram, () => _launchUrl('https://www.instagram.com/trekwithmusafir.in/'), isDark),
+                _socialBtn(FontAwesomeIcons.instagram, () => _launchUrl('https://www.instagram.com/trekwithmussafirr'), isDark),
                 _socialBtn(FontAwesomeIcons.facebook, () => _launchUrl('https://facebook.com'), isDark),
                 _socialBtn(FontAwesomeIcons.twitter, () => _launchUrl('https://twitter.com'), isDark),
                 _socialBtn(FontAwesomeIcons.youtube, () => _launchUrl('https://youtube.com'), isDark),

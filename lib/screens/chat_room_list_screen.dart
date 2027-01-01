@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../widgets/glass_shimmer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -251,35 +252,63 @@ class _ChatRoomListScreenState extends State<ChatRoomListScreen> with AutomaticK
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final isWebDesktop = kIsWeb && MediaQuery.of(context).size.width > 900;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('TRIP CHATS', 
-         style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
-            color: Colors.white,
-          )
-        ),
-        backgroundColor: const Color(0xFFD32F2F),
-        elevation: 0,
-        foregroundColor: Colors.white,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(50),
-          child: Container(
-            color: const Color(0xFFD32F2F),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: Row(
-              children: [
-                _tabItem(0, 'ACTIVE TRIPS'),
-                const SizedBox(width: 20),
-                _tabItem(1, 'ARCHIVED LOGS'),
-              ],
+      appBar: isWebDesktop
+          ? null
+          : AppBar(
+              title: const Text(
+                'TRIP CHATS',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: Colors.white,
+                ),
+              ),
+              backgroundColor: const Color(0xFFD32F2F),
+              elevation: 0,
+              foregroundColor: Colors.white,
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(50),
+                child: Container(
+                  color: const Color(0xFFD32F2F),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  child: Row(
+                    children: [
+                      _tabItem(0, 'ACTIVE TRIPS'),
+                      const SizedBox(width: 20),
+                      _tabItem(1, 'ARCHIVED LOGS'),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
-      body: _isLoading  
+      body: Column(
+        children: [
+          if (isWebDesktop)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF18181B) : Colors.white,
+                border: Border(
+                  bottom: BorderSide(
+                    color: isDark ? Colors.white10 : Colors.grey.shade200,
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  _webTabItem(0, 'ACTIVE TRIPS', isDark),
+                  const SizedBox(width: 12),
+                  _webTabItem(1, 'ARCHIVED LOGS', isDark),
+                ],
+              ),
+            ),
+          Expanded(
+            child: _isLoading
           ? _buildShimmerList()
           : RefreshIndicator(
               onRefresh: _fetchRooms,
@@ -319,6 +348,9 @@ class _ChatRoomListScreenState extends State<ChatRoomListScreen> with AutomaticK
                 ],
               ),
             ),
+          ),
+        ],
+      ),
       floatingActionButton: _role == 'admin' ? FloatingActionButton.extended(
         heroTag: 'chat_support_fab',
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (c) => AdminSupportInquiriesScreen())),
@@ -326,6 +358,67 @@ class _ChatRoomListScreenState extends State<ChatRoomListScreen> with AutomaticK
         icon: const Icon(Icons.support_agent, color: Colors.white),
         label: const Text('SUPPORT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ) : null,
+    );
+  }
+
+  Widget _webTabItem(int index, String label, bool isDark) {
+    final selected = _activeTabIndex == index;
+    final unreadCount = index == 0 ? _activeUnreadCount : _archivedUnreadCount;
+    return InkWell(
+      onTap: () {
+        setState(() => _activeTabIndex = index);
+        _fetchRooms();
+      },
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected
+              ? const Color(0xFFD32F2F).withOpacity(0.1)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected
+                ? const Color(0xFFD32F2F).withOpacity(0.35)
+                : Colors.transparent,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: selected
+                    ? const Color(0xFFD32F2F)
+                    : (isDark ? Colors.white60 : Colors.black54),
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+                letterSpacing: 0.6,
+              ),
+            ),
+            if (unreadCount > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD32F2F),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$unreadCount',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../widgets/glass_shimmer.dart';
 import 'admin_bookings_screen.dart';
@@ -72,10 +73,16 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     setState(() => _isLoading = true);
     try {
       final client = Supabase.instance.client;
-      final bookings = await client.from('bookings').select('id, total_price, booking_date');
-      final rentals = await client.from('user_rentals').select('total_price, created_at');
-      final users = await client.from('profiles').select('id').neq('role', 'user');
-      final reports = await client.from('complaints').select('id').neq('status', 'resolved');
+      final results = await Future.wait([
+        client.from('bookings').select('id, total_price, booking_date'),
+        client.from('user_rentals').select('total_price, created_at'),
+        client.from('profiles').select('id').neq('role', 'user'),
+        client.from('complaints').select('id').neq('status', 'resolved'),
+      ]);
+      final bookings = results[0];
+      final rentals = results[1];
+      final users = results[2];
+      final reports = results[3];
 
       double revenue = 0;
       Map<String, double> monthly = {};
@@ -119,11 +126,27 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: _isLoading ? _buildAdminShimmer() : RefreshIndicator(
-        onRefresh: _loadData,
-       child: SingleChildScrollView(
+      appBar: kIsWeb
+          ? null
+          : AppBar(
+              title: const Text(
+                'Admin Terminal',
+                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.5),
+              ),
+              backgroundColor: isDark ? const Color(0xFF18181B) : const Color(0xFFD32F2F),
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+      body: _isLoading
+          ? _buildAdminShimmer()
+          : SafeArea(
+              top: !kIsWeb,
+              child: RefreshIndicator(
+                onRefresh: _loadData,
+                child: SingleChildScrollView(
   physics: const AlwaysScrollableScrollPhysics(),
   child: Center(
     child: ConstrainedBox(
@@ -205,8 +228,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         ),
       ),
   ),
-       ),
-       ),
+              ),
+              ),
+            ),
     );
   }
 

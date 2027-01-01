@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../widgets/glass_shimmer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -176,14 +177,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isWebDesktop = kIsWeb && MediaQuery.of(context).size.width > 900;
     if (_isLoading) {
       return Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(
-          title: const Text('PROFILE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white)),
-          backgroundColor: const Color(0xFFD32F2F),
-          elevation: 0,
-        ),
+        appBar: isWebDesktop
+            ? null
+            : AppBar(
+                title: const Text('PROFILE', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white)),
+                backgroundColor: const Color(0xFFD32F2F),
+                elevation: 0,
+              ),
         body: _buildShimmerProfile(),
       );
     }
@@ -192,18 +196,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text(
-          'PROFILE',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 12,
-            color: Colors.white,
-          ),
-        ),
-        backgroundColor: const Color(0xFFD32F2F),
-        elevation: 0,
-      ),
+      appBar: isWebDesktop
+          ? null
+          : AppBar(
+              title: const Text(
+                'PROFILE',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: Colors.white,
+                ),
+              ),
+              backgroundColor: const Color(0xFFD32F2F),
+              elevation: 0,
+            ),
       body: RefreshIndicator(
         onRefresh: _fetchProfile,
         color: const Color(0xFFD32F2F),

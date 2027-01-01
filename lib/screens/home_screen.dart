@@ -151,8 +151,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _isInitialLoadRunning = true;
     try {
       _initBlogsAndAnnouncements();
-      await _loadTrips();
-      await Future.wait([_fetchCategories(), _fetchUserRole()]);
+      await Future.wait([_loadTrips(), _fetchUserRole()]);
+      await _fetchCategories();
       final user = Supabase.instance.client.auth.currentUser;
       if (user != null) {
         await PreferencesService().syncLastReadFromCloud(user.id);
@@ -233,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Future<void> _loadTrips() async {
     if (mounted) setState(() => _isTripsLoading = true);
     try {
-      final trips = await _dbService.fetchTrips().timeout(
+      final trips = await _dbService.fetchTripCards().timeout(
         const Duration(seconds: 15),
       );
       if (mounted) {
