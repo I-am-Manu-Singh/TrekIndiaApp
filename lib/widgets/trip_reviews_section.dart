@@ -19,26 +19,48 @@ class TripReviewsSection extends StatefulWidget {
   State<TripReviewsSection> createState() => _TripReviewsSectionState();
 }
 
-class _TripReviewsSectionState extends State<TripReviewsSection> {
+class _TripReviewsSectionState extends State<TripReviewsSection>
+    with AutomaticKeepAliveClientMixin {
+  static final Map<String, List<dynamic>> _cache = {};
+  static final Map<String, DateTime> _cacheTime = {};
+  static const Duration _cacheTtl = Duration(minutes: 2);
+
   List<dynamic> _reviews = [];
   bool _isLoading = true;
 
   @override
+  bool get wantKeepAlive => true;
+
+  @override
   void initState() {
     super.initState();
-    _fetchReviews();
+    final cached = _cache[widget.tripId];
+    final time = _cacheTime[widget.tripId];
+    if (cached != null &&
+        time != null &&
+        DateTime.now().difference(time) < _cacheTtl) {
+      _reviews = cached;
+      _isLoading = false;
+    } else {
+      _fetchReviews();
+    }
   }
 
-  Future<void> _fetchReviews() async {
+  Future<void> _fetchReviews({bool forceRefresh = false}) async {
     try {
       final response = await Supabase.instance.client
           .from('reviews')
-          .select()
+          .select(
+            'id,user_name,image_url,rating,comment,liked,disliked,difficulty_rating,media_urls,created_at',
+          )
           .eq('trip_id', widget.tripId)
           .order('created_at', ascending: false);
+      final list = response as List;
+      _cache[widget.tripId] = list;
+      _cacheTime[widget.tripId] = DateTime.now();
       if (mounted) {
         setState(() {
-          _reviews = response as List;
+          _reviews = list;
           _isLoading = false;
         });
       }
@@ -49,6 +71,7 @@ class _TripReviewsSectionState extends State<TripReviewsSection> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     if (_isLoading) return const Center(child: CircularProgressIndicator());
 
     return Column(

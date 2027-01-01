@@ -68,12 +68,22 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     super.initState();
     _trip = widget.trip;
     _tabController = TabController(length: _isTrip ? 5 : 4, vsync: this);
+    _loadFullTrip();
     _checkSavedStatus();
     _checkReviewEligibility();
     _checkUserRole();
     _checkBookingAndFetchMembers().then((_) {
       if (mounted) setState(() => _isLoading = false);
     });
+  }
+
+  Future<void> _loadFullTrip() async {
+    final fullTrip = await DatabaseService().fetchTripById(currentTrip.id);
+    if (fullTrip != null && mounted) {
+      setState(() {
+        _trip = fullTrip;
+      });
+    }
   }
 
   Future<void> _refreshTrip() async {
@@ -420,9 +430,129 @@ class _TripDetailScreenState extends State<TripDetailScreen>
   }
 
   void _showSupportDetails() {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Support coming soon')));
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    Future<void> launch(String uri) async {
+      final parsed = Uri.parse(uri);
+      await launchUrl(parsed, mode: LaunchMode.externalApplication);
+    }
+
+    Widget contactTile({
+      required IconData icon,
+      required Color color,
+      required String title,
+      required String subtitle,
+      VoidCallback? onTap,
+    }) {
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: color, size: 20),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: 12,
+            color: isDark ? Colors.white60 : Colors.black54,
+          ),
+        ),
+        trailing: onTap != null
+            ? Icon(
+                Icons.open_in_new_rounded,
+                size: 16,
+                color: isDark ? Colors.white38 : Colors.black38,
+              )
+            : null,
+        onTap: onTap,
+      );
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E1E24) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Contact Support',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
+            ),
+            Text(
+              'Need help with ${currentTrip.title}? Reach out to Trek With Mussafirr.',
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark ? Colors.white60 : Colors.black54,
+              ),
+            ),
+            const SizedBox(height: 12),
+            contactTile(
+              icon: Icons.phone_rounded,
+              color: const Color(0xFFD32F2F),
+              title: 'Call Us',
+              subtitle: '+91 9756399115',
+              onTap: () => launch('tel:+919756399115'),
+            ),
+            contactTile(
+              icon: Icons.phone_in_talk_rounded,
+              color: const Color(0xFFD32F2F),
+              title: 'Alternate Phone',
+              subtitle: '+91 6399116915',
+              onTap: () => launch('tel:+916399116915'),
+            ),
+            contactTile(
+              icon: Icons.chat_rounded,
+              color: const Color(0xFF2E7D32),
+              title: 'WhatsApp',
+              subtitle: '+91 9756399115',
+              onTap: () => launch(
+                'https://wa.me/919756399115?text=${Uri.encodeComponent('Hi Trek With Mussafirr, I have a query about ${currentTrip.title}.')}',
+              ),
+            ),
+            contactTile(
+              icon: Icons.email_rounded,
+              color: const Color(0xFF1565C0),
+              title: 'Email',
+              subtitle: 'trekwithmussafirr@gmail.com',
+              onTap: () => launch(
+                'mailto:trekwithmussafirr@gmail.com?subject=${Uri.encodeComponent('Query: ${currentTrip.title}')}',
+              ),
+            ),
+            contactTile(
+              icon: Icons.language_rounded,
+              color: const Color(0xFF6A1B9A),
+              title: 'Website',
+              subtitle: 'www.trekwithmussafirr.com',
+              onTap: () => launch('https://www.trekwithmussafirr.com'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _detailsIconBtn(
